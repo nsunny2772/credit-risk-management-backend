@@ -1,6 +1,6 @@
 import express from "express";
 
-import type { HealthDatabase } from "@connection/database";
+import type { AppDatabase } from "@repositories/borrower.repository";
 import { createRoutes } from "@routes";
 import { errorHandler } from "@middlewares/error-handler";
 import { loadConfig, type Config } from "@config";
@@ -12,7 +12,7 @@ export const createApp = ({
   database,
   config = loadConfig(),
 }: {
-  database: HealthDatabase;
+  database: AppDatabase;
   config?: Config;
 }) => {
   const app = express();
