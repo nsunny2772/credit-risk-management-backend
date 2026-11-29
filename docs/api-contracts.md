@@ -2,13 +2,13 @@
 
 The TypeScript response contracts are in `src/models/borrower.model.ts`. All amounts are decimal strings of integer paise, avoiding JSON integer precision loss. Dates are ISO calendar dates; event timestamps include a timezone. The demo uses the borrower's fixed assessment date, not the server clock. Every source record has a stable ID and a synthetic source reference.
 
-| GET endpoint | Response |
-| --- | --- |
-| `/api/borrowers` | `{ borrowers: Borrower[] }`, up to 100, ordered by ID |
-| `/api/borrowers/:borrowerId` | `BorrowerWorkspace`, latest case for the borrower |
-| `/api/cases/:caseId` | `BorrowerWorkspace` scoped to this exact case |
-| `/api/cases/:caseId/evidence` | `{ caseId, assessmentDate, evidence: Evidence }` |
-| `/api/policies` | `{ policies: Policy[] }`, up to 100 |
+| GET endpoint                  | Response                                              |
+| ----------------------------- | ----------------------------------------------------- |
+| `/api/borrowers`              | `{ borrowers: Borrower[] }`, up to 100, ordered by ID |
+| `/api/borrowers/:borrowerId`  | `BorrowerWorkspace`, latest case for the borrower     |
+| `/api/cases/:caseId`          | `BorrowerWorkspace` scoped to this exact case         |
+| `/api/cases/:caseId/evidence` | `{ caseId, assessmentDate, evidence: Evidence }`      |
+| `/api/policies`               | `{ policies: Policy[] }`, up to 100                   |
 
 `BorrowerWorkspace` contains `borrower`, `reviewCase`, `summary`, `evidence`, `assessments`, `investigations`, and `axisCheck`. Evidence includes linked accounts, loans, instalments, verified posted repayments, unallocated transfers, statement coverage, and verified statement transactions. A single SQL statement reads a consistent case snapshot. Only repayments posted and verified by the assessment date contribute to the summary; transfer matching is never a repayment. Unverified statements do not provide transactions. The coverage window contains June–August 2026, not an assertion that all historical statements exist.
 

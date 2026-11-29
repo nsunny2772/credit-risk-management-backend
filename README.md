@@ -13,7 +13,7 @@ npm run dev
 
 The API listens at http://127.0.0.1:3001. Run `npm run build` before `npm start` to compile and run the production API. `npm run dev` uses tsx with file watching. `npm run check` runs lint, strict type checks, tests, and build; `npm run format` formats source files.
 
-PostgreSQL is optional. Set DATABASE_URL in .env to connect to an existing database. No database server or schema is created by this scaffold.
+PostgreSQL is optional. Set DATABASE_URL in .env to connect to an existing database. Borrower APIs require the Day 1 schema and seed described below. No schema changes run during API startup.
 
 ## Source imports
 
@@ -29,7 +29,7 @@ The app uses Helmet security headers, an explicit CORS origin list, response com
 
 Set `CORS_ORIGIN` to the frontend origin. The default is `http://127.0.0.1:5173`; same-origin requests do not require CORS headers. Unlisted origins receive no CORS permission. CORS does not authenticate callers or stop non-browser clients, and cookie credentials are not enabled.
 
-`RATE_LIMIT_MAX` defaults to 100 requests per 15 minutes (`RATE_LIMIT_WINDOW_MS=900000`) for `/api` routes. Health probes and static files are outside the limiter. Its store is per-process memory; multiple API instances will need a shared store when we add that deployment topology.
+`RATE_LIMIT_MAX` defaults to 100 requests per 15 minutes (`RATE_LIMIT_WINDOW_MS=900000`) for `/api` routes. Health probes are outside the limiter. Its store is per-process memory; multiple API instances will need a shared store when we add that deployment topology.
 
 `TRUST_PROXY_HOPS` defaults to zero. Change it only to match a controlled reverse-proxy topology so client IPs and HTTPS detection are reliable. HSTS and insecure-request upgrading apply to HTTPS requests; local HTTP still receives the other Helmet protections. `LOG_LEVEL` accepts error, warn, info, debug, or silent. Logs omit bodies, headers, query strings, and environment values; responses carry `X-Request-Id` for correlation.
 
@@ -50,19 +50,19 @@ The installed user-level Neon plugin supplies the skills and MCP server across p
 - GET /health and /health/live report API liveness.
 - GET /health/ready reports 200 with database=not_configured when omitted, 200 with database=connected when reachable, or 503 when configured but unavailable.
 
-Request flow: routes → controllers → services → repositories → PostgreSQL. app.ts builds the testable Express application; server.ts handles startup and graceful shutdown. Future database queries belong in repositories and should use parameters. Reserved source folders contain .gitkeep placeholders.
+Request flow: routes → controllers → services → repositories → PostgreSQL. app.ts builds the testable Express application; server.ts handles startup and graceful shutdown. Borrower queries live in repositories and use parameters. Reserved source folders contain .gitkeep placeholders.
 
 Dependencies are intentionally absent from the source tree. The UI lives in the separate [frontend repository](https://github.com/nsunny2772/credit-risk-management-frontend). This repository starts the API independently; set CORS_ORIGIN to the deployed frontend origin.
 
 ## Project scope
 
-This app is part of the Agentic Credit Risk Workbench for monitoring existing small-business loans. Version one uses synthetic records, deterministic sourced policy checks, exactly two investigation agents, and analyst-verified evidence. The existing implementation is a scaffold; borrower data, policy checks, and agents remain planned work.
+This app is part of the Agentic Credit Risk Workbench for monitoring existing small-business loans. Version one uses synthetic records, deterministic sourced policy checks, exactly two investigation agents, and analyst-verified evidence. Day 1 includes synthetic borrower records, read-only evidence APIs, dated policy provenance and a scanned statement fixture. Executable policy checks, agents and verified uploads remain later-day work.
 
 GitHub Actions checks formatting, lint, types, tests, and the production build for this repository.
 
 ## Branch workflow
 
-Use task branches → pull request into dev → pull request into main. The repository split is on `task/setup`.
+Use task branches → pull request into dev → pull request into main. Day 1 implementation is on `task/day-1`.
 
 ## Day 1 database foundation
 
@@ -71,3 +71,11 @@ Run `npm run db:migrate`, then `npm run db:seed`. Both use the direct `DATABASE_
 The repeatable synthetic case is B-2084, dated 4 September 2026. It has two term loans, a verified repayment ledger, a separate unallocated ₹24,000 transfer, and missing August statement coverage. Amounts are integer paise. Seed is a no-op once the borrower exists. `RESET_DEMO=yes npm run db:reset-demo` restores only this synthetic borrower outside production and refuses to delete existing assessment or investigation history.
 
 Verified on isolated PostgreSQL 17: migration, seed twice, guarded reset, production build, and lint. Production data has not been changed.
+
+## Day 1 outcome and prerequisites
+
+Read [the demo walkthrough](docs/day-1-demo.md), [API contracts](docs/api-contracts.md) and [policy provenance](docs/policy-sources.md). Run `npm run db:policies` after migrating/seeding to load the RBI clause and reference-only Axis document. `/api/borrowers/B-2084` returns the complete case, including source records and empty assessment/investigation histories. `/api/cases/C-2084/evidence` scopes evidence to the case. No mutation endpoints are exposed.
+
+Verified with the compiled API on isolated PostgreSQL 17: ₹24,000 overdue, 96 days, two loans, nine verified repayments, one unallocated transfer, one missing August statement, source lookup, and safe 400/404 responses. Migration and policy seeding were repeated. Reset refuses missing confirmation and existing assessment history. Existing lint, strict types, 12 tests and build pass. Dependencies and build output were kept in temporary verification copies.
+
+The synthetic scanned August statement and expected extraction values are in `fixtures/`. `npm run demo:prerequisites` reports that hosted model access is deferred by the user and local PaddleOCR/Paddle are unavailable; OCR extraction is unverified. The Day 1 daily outcome remains partially complete until those prerequisites are resolved. No model calls, production migration, deployment or pushes were performed. Four backend commits record this work.

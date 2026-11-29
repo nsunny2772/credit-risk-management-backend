@@ -16,7 +16,8 @@
     "db:migrate": "tsx src/migrations/index.ts migrate",
     "db:seed": "tsx src/migrations/index.ts seed",
     "db:reset-demo": "tsx src/migrations/index.ts reset-demo",
-    "db:policies": "tsx src/migrations/index.ts policies"
+    "db:policies": "tsx src/migrations/index.ts policies",
+    "demo:prerequisites": "tsx src/prerequisites.ts"
   },
   "dependencies": {
     "compression": "^1.8.2",
