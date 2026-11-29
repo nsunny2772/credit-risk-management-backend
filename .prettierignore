@@ -1,0 +1,9 @@
+node_modules/
+dist/
+coverage/
+package-lock.json
+
+AGENTS.md
+V1_CHECKLIST.md
+CODING_PATTERNS.md
+PROJECT_BRIEF.md
