@@ -1,2 +1,65 @@
-# credit-risk-management-backend
-Express and TypeScript API for the Agentic Credit Risk Workbench
+# Credit Risk Backend
+
+Independent TypeScript Node.js and Express API. Requires Node.js 24 and npm 11.
+
+From this folder:
+
+```sh
+npm ci
+# Only create this file if Neon has not already populated it.
+test -f .env || cp .env.example .env
+npm run dev
+```
+
+The API listens at http://127.0.0.1:3001. Run `npm run build` before `npm start` to compile and run the production API. `npm run dev` uses tsx with file watching. `npm run check` runs lint, strict type checks, tests, and build; `npm run format` formats source files.
+
+PostgreSQL is optional. Set DATABASE_URL in .env to connect to an existing database. No database server or schema is created by this scaffold.
+
+## Source imports
+
+Use backend aliases without file extensions, such as `@connection/database`, `@services/health.service`, `@controllers/health.controller`, and `@config`. Root source files use `@src/app`; test helpers use `@tests/http-test-server`. The paths are defined in tsconfig.json. tsx resolves them in development and tests; the production build uses tsc-alias to rewrite them to relative `.js` imports, so plain Node can run dist/server.js.
+
+## Tests
+
+Backend tests use Mocha, `node:assert/strict`, and Node's built-in `fetch`. TypeScript tests run through the existing tsx loader. Run `npm test` or `npm run check` from this folder. The test-server helper binds an available local port and closes the server and connections after each check, including failures. Database checks use injected fakes and need no live Neon connection.
+
+## HTTP middleware
+
+The app uses Helmet security headers, an explicit CORS origin list, response compression, API rate limiting, Winston JSON logs, request IDs, and Yup environment validation. JSON request bodies remain limited to 64 kB; Express already supplies the parser.
+
+Set `CORS_ORIGIN` to the frontend origin. The default is `http://127.0.0.1:5173`; same-origin requests do not require CORS headers. Unlisted origins receive no CORS permission. CORS does not authenticate callers or stop non-browser clients, and cookie credentials are not enabled.
+
+`RATE_LIMIT_MAX` defaults to 100 requests per 15 minutes (`RATE_LIMIT_WINDOW_MS=900000`) for `/api` routes. Health probes and static files are outside the limiter. Its store is per-process memory; multiple API instances will need a shared store when we add that deployment topology.
+
+`TRUST_PROXY_HOPS` defaults to zero. Change it only to match a controlled reverse-proxy topology so client IPs and HTTPS detection are reliable. HSTS and insecure-request upgrading apply to HTTPS requests; local HTTP still receives the other Helmet protections. `LOG_LEVEL` accepts error, warn, info, debug, or silent. Logs omit bodies, headers, query strings, and environment values; responses carry `X-Request-Id` for correlation.
+
+## Neon configuration
+
+`neon.ts`, the ignored `.neon` project link, and the ignored `.env` credentials file live in this backend folder. Run Neon commands here:
+
+```sh
+neon deploy
+```
+
+The existing link targets project `dawn-math-96002560`, branch `production`, in organization `org-holy-mouse-98363424`. Deploy reconciles the existing configuration and refreshes `.env`; it does not host the Express application. Only Postgres is configured. Auth, Functions, Storage, Realtime, and AI Gateway have not been enabled for the app.
+
+The backend loads `.env` relative to its own folder regardless of the working directory. Explicit runtime environment variables take precedence. `DATABASE_URL` is the pooled application connection; retain `DATABASE_URL_UNPOOLED` for future migrations. Both stay on the server. The existing `pg` driver is appropriate for our long-running Express/Docker process, following [Neon's connection guidance](https://neon.com/docs/connect/choose-connection).
+
+The installed user-level Neon plugin supplies the skills and MCP server across projects; no duplicate project-local MCP configuration is required.
+
+- GET /health and /health/live report API liveness.
+- GET /health/ready reports 200 with database=not_configured when omitted, 200 with database=connected when reachable, or 503 when configured but unavailable.
+
+Request flow: routes → controllers → services → repositories → PostgreSQL. app.ts builds the testable Express application; server.ts handles startup and graceful shutdown. Future database queries belong in repositories and should use parameters. Reserved source folders contain .gitkeep placeholders.
+
+Dependencies are intentionally absent from the source tree. The UI lives in the separate [frontend repository](https://github.com/nsunny2772/credit-risk-management-frontend). This repository starts the API independently; set CORS_ORIGIN to the deployed frontend origin.
+
+## Project scope
+
+This app is part of the Agentic Credit Risk Workbench for monitoring existing small-business loans. Version one uses synthetic records, deterministic sourced policy checks, exactly two investigation agents, and analyst-verified evidence. The existing implementation is a scaffold; borrower data, policy checks, and agents remain planned work.
+
+GitHub Actions checks formatting, lint, types, tests, and the production build for this repository.
+
+## Branch workflow
+
+Use task branches → pull request into dev → pull request into main. The repository split is on `task/setup`.
