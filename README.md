@@ -63,3 +63,11 @@ GitHub Actions checks formatting, lint, types, tests, and the production build f
 ## Branch workflow
 
 Use task branches → pull request into dev → pull request into main. The repository split is on `task/setup`.
+
+## Day 1 database foundation
+
+Run `npm run db:migrate`, then `npm run db:seed`. Both use the direct `DATABASE_URL_UNPOOLED` from the ignored `.env`. The application retains pooled `DATABASE_URL`. Migrations are transactional, locked, and checksummed. Test on an isolated database before applying to the linked production database. No startup command migrates or seeds automatically.
+
+The repeatable synthetic case is B-2084, dated 4 September 2026. It has two term loans, a verified repayment ledger, a separate unallocated ₹24,000 transfer, and missing August statement coverage. Amounts are integer paise. Seed is a no-op once the borrower exists. `RESET_DEMO=yes npm run db:reset-demo` restores only this synthetic borrower outside production and refuses to delete existing assessment or investigation history.
+
+Verified on isolated PostgreSQL 17: migration, seed twice, guarded reset, production build, and lint. Production data has not been changed.
