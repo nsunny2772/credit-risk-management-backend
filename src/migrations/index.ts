@@ -6,6 +6,7 @@ import pg from "pg";
 
 import { schema } from "@migrations/schema";
 import { seed } from "@migrations/seed";
+import { seedPolicies } from "@migrations/policies";
 
 config({
   path: fileURLToPath(new URL("../../.env", import.meta.url)),
@@ -14,8 +15,8 @@ config({
 
 const run = async () => {
   const command = process.argv[2];
-  if (!["migrate", "seed", "reset-demo"].includes(command ?? ""))
-    throw new Error("Use migrate, seed, or reset-demo");
+  if (!["migrate", "seed", "reset-demo", "policies"].includes(command ?? ""))
+    throw new Error("Use migrate, seed, reset-demo, or policies");
   const connectionString = process.env.DATABASE_URL_UNPOOLED;
   if (!connectionString) throw new Error("DATABASE_URL_UNPOOLED is required");
   const client = new pg.Client({
@@ -44,6 +45,8 @@ const run = async () => {
           ["001", checksum],
         );
       }
+    } else if (command === "policies") {
+      await seedPolicies(client);
     } else {
       const exists = await client.query(
         "SELECT id FROM credit_risk.borrowers WHERE id = $1",
