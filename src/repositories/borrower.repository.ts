@@ -8,7 +8,8 @@ import type {
 } from "@models/borrower.model";
 import { AppError } from "@utils/app-error";
 
-export type AppDatabase = HealthDatabase & Partial<Pick<Database, "query">>;
+export type AppDatabase = HealthDatabase &
+  Partial<Pick<Database, "query" | "transaction">>;
 
 const createBorrowerRepository = (database: AppDatabase) => {
   const query = <Row extends QueryResultRow>(

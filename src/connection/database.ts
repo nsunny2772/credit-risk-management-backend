@@ -1,4 +1,13 @@
-import pg, { type QueryResultRow } from "pg";
+import pg, { type QueryResult, type QueryResultRow } from "pg";
+
+export interface DatabaseSession {
+  configured: boolean;
+  check: () => Promise<boolean>;
+  query: <Row extends QueryResultRow = QueryResultRow>(
+    text: string,
+    params?: unknown[],
+  ) => Promise<QueryResult<Row>>;
+}
 
 export const createDatabase = (connectionString: string) => {
   const pool = connectionString
@@ -34,7 +43,31 @@ export const createDatabase = (connectionString: string) => {
     await pool?.end();
   };
 
-  return { configured, query, check, close };
+  const transaction = async <T>(
+    run: (session: DatabaseSession) => Promise<T>,
+  ) => {
+    if (!pool) throw new Error("Database is not configured");
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const sessionQuery: DatabaseSession["query"] = (text, params) =>
+        client.query(text, params);
+      const result = await run({
+        configured: true,
+        query: sessionQuery,
+        check: async () => true,
+      });
+      await client.query("COMMIT");
+      return result;
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  };
+
+  return { configured, query, check, close, transaction };
 };
 
 export type Database = ReturnType<typeof createDatabase>;
