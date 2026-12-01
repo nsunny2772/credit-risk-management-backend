@@ -12,7 +12,12 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "build": "tsc -p tsconfig.build.json && tsc-alias -p tsconfig.build.json",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "db:migrate": "tsx src/migrations/index.ts migrate",
+    "db:seed": "tsx src/migrations/index.ts seed",
+    "db:reset-demo": "tsx src/migrations/index.ts reset-demo",
+    "db:policies": "tsx src/migrations/index.ts policies",
+    "demo:prerequisites": "tsx src/prerequisites.ts"
   },
   "dependencies": {
     "compression": "^1.8.2",

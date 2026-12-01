@@ -1,0 +1,34 @@
+{
+  "synthetic": true,
+  "borrowerId": "B-2084",
+  "accountId": "A-2084",
+  "maskedNumber": "1842",
+  "period": "2026-08-01",
+  "currency": "INR",
+  "openingPaise": "4000000",
+  "closingPaise": "6500000",
+  "transactions": [
+    {
+      "bookedOn": "2026-08-10",
+      "amountPaise": "8600000",
+      "description": "Customer receipts",
+      "page": 1,
+      "row": 1
+    },
+    {
+      "bookedOn": "2026-08-20",
+      "amountPaise": "-8500000",
+      "description": "Supplier payment",
+      "page": 1,
+      "row": 2
+    },
+    {
+      "bookedOn": "2026-08-28",
+      "amountPaise": "2400000",
+      "description": "Transfer SYN-UTR-24000",
+      "page": 1,
+      "row": 3
+    }
+  ],
+  "allocationVerified": false
+}
