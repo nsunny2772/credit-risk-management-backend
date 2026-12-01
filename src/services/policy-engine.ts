@@ -6,6 +6,7 @@ import type {
   CalculationRow,
   LoanCheck,
 } from "@models/assessment.model";
+import { observeCashFlow } from "@services/cash-flow-observations";
 import { AppError } from "@utils/app-error";
 
 export const DEMO_POLICY_ID = "rbi-commercial-irac-2026-07-01-42-1";
@@ -182,5 +183,6 @@ export const evaluateOverdue = (inputs: AssessmentInputs): AssessmentResult => {
     0,
     ...result.loans.map((loan) => loan.daysOverdue),
   );
+  result.observations = observeCashFlow(inputs);
   return result;
 };

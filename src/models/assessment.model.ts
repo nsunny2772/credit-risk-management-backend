@@ -25,6 +25,8 @@ export interface LoanCheck {
 }
 
 export interface CashFlowObservation {
+  statementId: string;
+  inflowChangePercent: string | null;
   accountId: string;
   period: string;
   status: "verified" | "missing" | "pending_verification";

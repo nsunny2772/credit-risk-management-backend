@@ -86,11 +86,12 @@ const createAssessmentRepository = (database: AppDatabase) => {
       };
       const results = evaluateOverdue(inputs);
       const evidenceRefs = [
-        ...new Set(
-          results.loans.flatMap((loan) =>
+        ...new Set([
+          ...results.loans.flatMap((loan) =>
             loan.rows.flatMap((row) => row.evidenceRefs),
           ),
-        ),
+          ...results.observations.flatMap((row) => row.evidenceRefs),
+        ]),
       ];
       const saved = await db.query<SavedAssessment>(
         `INSERT INTO credit_risk.assessments(id, case_id, assessed_at, policy_version_id, inputs, results, evidence_refs, request_key)
