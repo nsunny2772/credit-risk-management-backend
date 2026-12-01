@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { config } from "dotenv";
 import pg from "pg";
 
+import { assessmentHistory } from "@migrations/assessment-history";
 import { schema } from "@migrations/schema";
 import { seed } from "@migrations/seed";
 import { seedPolicies } from "@migrations/policies";
@@ -31,19 +32,24 @@ const run = async () => {
       "CREATE TABLE IF NOT EXISTS public.credit_risk_migrations (version text PRIMARY KEY, checksum text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())",
     );
     if (command === "migrate") {
-      const checksum = createHash("sha256").update(schema).digest("hex");
-      const existing = await client.query(
-        "SELECT checksum FROM public.credit_risk_migrations WHERE version = $1",
-        ["001"],
-      );
-      if (existing.rows.length && existing.rows[0].checksum !== checksum)
-        throw new Error("Migration checksum changed");
-      if (!existing.rows.length) {
-        await client.query(schema);
-        await client.query(
-          "INSERT INTO public.credit_risk_migrations(version, checksum) VALUES ($1, $2)",
-          ["001", checksum],
+      for (const [version, sql] of [
+        ["001", schema],
+        ["002", assessmentHistory],
+      ]) {
+        const checksum = createHash("sha256").update(sql!).digest("hex");
+        const existing = await client.query(
+          "SELECT checksum FROM public.credit_risk_migrations WHERE version = $1",
+          [version],
         );
+        if (existing.rows.length && existing.rows[0].checksum !== checksum)
+          throw new Error("Migration checksum changed");
+        if (!existing.rows.length) {
+          await client.query(sql!);
+          await client.query(
+            "INSERT INTO public.credit_risk_migrations(version, checksum) VALUES ($1, $2)",
+            [version, checksum],
+          );
+        }
       }
     } else if (command === "policies") {
       await seedPolicies(client);
