@@ -4,6 +4,8 @@ Independent TypeScript Node.js and Express API. Requires Node.js 24 and npm 11.
 
 Day 3 progress: policy retrieval, both MCP-backed agent definitions and parallel LangGraph investigation APIs are implemented. Saved runs support per-agent progress, one cross-agent follow-up and independent retries with append-only audit events. The synthetic demo is disabled by default; live Grok verification is pending model credentials. See [investigation setup and limits](docs/day-3-orchestration.md).
 
+Final backend validation covers retry/follow-up races, stale completions, closed-case access revocation, interrupted-work recovery and append-only audit records. The full local HTTP/MCP/PostgreSQL checks use a mocked Grok transport; hosted-agent acceptance remains pending and must be recorded separately.
+
 From this folder:
 
 ```sh

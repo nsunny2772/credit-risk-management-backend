@@ -118,6 +118,7 @@ const createInvestigationWorkflow = (
           question: proposal.question,
           triggeringFindingId: finding.id,
         };
+        state.run.completedAt = null;
         const previous = state.run.agents[proposal.to];
         state.run.agents[proposal.to] = {
           ...newAttempt(proposal.to, previous.model),

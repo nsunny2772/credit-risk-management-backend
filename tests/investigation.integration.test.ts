@@ -8,6 +8,7 @@ import { createApp } from "@src/app";
 import { loadConfig } from "@config";
 import { createDatabase } from "@connection/database";
 import type { InvestigationRun } from "@models/investigation.model";
+import createInvestigationRepository from "@repositories/investigation.repository";
 
 const url = process.env.INVESTIGATION_TEST_DATABASE_URL;
 const suite = url ? describe : describe.skip;
@@ -192,6 +193,33 @@ suite("investigation PostgreSQL and HTTP integration", function () {
         body: JSON.stringify({ evidence: {} }),
       });
       assert.equal(invalid.status, 400);
+      await database.query(
+        "UPDATE credit_risk.review_cases SET status='closed' WHERE id='C-2084'",
+      );
+      try {
+        const denied = await originalFetch(`${base}/${next.id}`);
+        assert.equal(denied.status, 403);
+      } finally {
+        await database.query(
+          "UPDATE credit_risk.review_cases SET status='open' WHERE id='C-2084'",
+        );
+      }
+      const repository = createInvestigationRepository(database);
+      const preserved = structuredClone(followed.agents.repayment);
+      await repository.change("C-2084", next.id, (state) => {
+        state.run.completedAt = null;
+        Object.assign(state.run.agents.cash_flow, {
+          status: "running",
+          startedAt: "2000-01-01T00:00:00Z",
+          completedAt: null,
+        });
+        return { type: "test_interruption" };
+      });
+      const recovered = await repository.find("C-2084", next.id);
+      assert.equal(recovered.agents.cash_flow.status, "failed");
+      assert.equal(recovered.agents.cash_flow.error?.code, "INTERRUPTED");
+      assert.deepEqual(recovered.agents.repayment, preserved);
+      assert.ok(recovered.completedAt);
     } finally {
       globalThis.fetch = originalFetch;
       if (server)
