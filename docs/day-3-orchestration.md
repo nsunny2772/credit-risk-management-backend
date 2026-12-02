@@ -21,3 +21,5 @@ Execution currently runs in the API process. Results survive restart, but in-fli
 Validation includes real LangGraph parallel branches, partial results, one follow-up, independent idempotent retry and an optional PostgreSQL/HTTP integration test. Run that test only with INVESTIGATION_TEST_DATABASE_URL pointing to a migrated/seeded localhost database named credit_risk_day3*. It uses an explicitly mocked Grok HTTP transport with real API routes, MCP tools and PostgreSQL. It does not prove hosted Grok access. Live model verification remains pending credentials.
 
 LangGraph reference: https://docs.langchain.com/oss/javascript/langgraph/graph-api.
+
+Final validation adds regression checks for a retry/follow-up completion race, stale attempt results, closed-case access revocation and interrupted-work recovery without losing the successful agent. Queuing a follow-up explicitly clears the run completion time before the new attempt starts. Synthetic HTTP/MCP/PostgreSQL verification is separate from live Grok acceptance; do not treat transport doubles as a hosted-model result.

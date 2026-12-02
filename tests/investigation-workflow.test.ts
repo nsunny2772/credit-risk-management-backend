@@ -75,6 +75,69 @@ const waitUntil = async (test: () => boolean) => {
 };
 
 describe("parallel investigation workflow", () => {
+  it("reopens completion before a follow-up when an independent retry settled the run first", async () => {
+    const { repository, current } = fixture();
+    const find = repository.find;
+    repository.find = async (caseId, runId) => {
+      await repository.change(caseId, runId, (state) => {
+        state.run.completedAt = new Date().toISOString();
+        return { type: "concurrent_retry_settled" };
+      });
+      return find(caseId, runId);
+    };
+    const execute: ExecuteAgent = async (name, run, question) => {
+      if (question) assert.equal(current().completedAt, null);
+      const result = await completed(name, run);
+      if (name === "repayment") {
+        result.findings[0]!.citations = [
+          {
+            kind: "record",
+            collection: "instalments",
+            recordId: "I-1",
+            sourceRef: "synthetic:schedule/I-1",
+          },
+        ];
+        result.findings[0]!.followUp = {
+          to: "cash_flow",
+          question: "Check the cited account coverage",
+        };
+      }
+      return result;
+    };
+    await createInvestigationWorkflow(repository, execute).run(
+      "C-2084",
+      current().id,
+    );
+    assert.ok(current().completedAt);
+    assert.equal(current().followUp?.to, "cash_flow");
+  });
+
+  it("does not overwrite a replacement attempt with a stale completion", async () => {
+    const { repository, current } = fixture();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const execute: ExecuteAgent = async (name, run) => {
+      await gate;
+      return completed(name, run);
+    };
+    const pending = createInvestigationWorkflow(repository, execute).run(
+      "C-2084",
+      current().id,
+      "repayment",
+    );
+    await waitUntil(() => current().agents.repayment.status === "running");
+    const replacement = newAttempt("repayment", "replacement-model");
+    await repository.change("C-2084", current().id, (state) => {
+      state.run.agents.repayment = replacement;
+      return { type: "replacement" };
+    });
+    release();
+    await pending;
+    assert.deepEqual(current().agents.repayment, replacement);
+    assert.equal(current().completedAt, null);
+  });
   it("starts both LangGraph branches before either completes and publishes partial results", async () => {
     const fixtureData = fixture();
     const started = new Set<AgentName>();
