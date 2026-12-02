@@ -22,4 +22,6 @@ Validation includes real LangGraph parallel branches, partial results, one follo
 
 LangGraph reference: https://docs.langchain.com/oss/javascript/langgraph/graph-api.
 
+Separate-origin browser requests use the Idempotency-Key header for assessments, investigation starts and agent retries. CORS explicitly allows that header alongside Content-Type and Authorization while preserving the configured origin restriction. Regression tests cover all three preflight paths and denial of unrelated origins. This header repair does not enable the synthetic demo or change model credentials.
+
 Final validation adds regression checks for a retry/follow-up completion race, stale attempt results, closed-case access revocation and interrupted-work recovery without losing the successful agent. Queuing a follow-up explicitly clears the run completion time before the new attempt starts. Synthetic HTTP/MCP/PostgreSQL verification is separate from live Grok acceptance; do not treat transport doubles as a hosted-model result.
