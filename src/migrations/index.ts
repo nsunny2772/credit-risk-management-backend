@@ -5,6 +5,7 @@ import { config } from "dotenv";
 import pg from "pg";
 
 import { assessmentHistory } from "@migrations/assessment-history";
+import { policySearch } from "@migrations/policy-search";
 import { schema } from "@migrations/schema";
 import { seed } from "@migrations/seed";
 import { seedPolicies } from "@migrations/policies";
@@ -35,6 +36,7 @@ const run = async () => {
       for (const [version, sql] of [
         ["001", schema],
         ["002", assessmentHistory],
+        ["003", policySearch],
       ]) {
         const checksum = createHash("sha256").update(sql!).digest("hex");
         const existing = await client.query(
