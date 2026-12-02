@@ -20,7 +20,7 @@ export const createApp = ({
   app.use(createRequestLogger(createLogger(config.logLevel)));
   registerSecurity(app, config);
   app.use(express.json({ limit: "64kb" }));
-  app.use(createRoutes(database));
+  app.use(createRoutes(database, config));
   app.use((_request, response) =>
     response.status(404).json({
       error: { code: "NOT_FOUND", message: "Route not found" },
