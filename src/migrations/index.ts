@@ -7,6 +7,7 @@ import pg from "pg";
 import { assessmentHistory } from "@migrations/assessment-history";
 import { policySearch } from "@migrations/policy-search";
 import { investigationRuns } from "@migrations/investigation-runs";
+import { evidenceRequests } from "@migrations/evidence-requests";
 import { schema } from "@migrations/schema";
 import { seed } from "@migrations/seed";
 import { seedPolicies } from "@migrations/policies";
@@ -39,6 +40,7 @@ const run = async () => {
         ["002", assessmentHistory],
         ["003", policySearch],
         ["004", investigationRuns],
+        ["005", evidenceRequests],
       ]) {
         const checksum = createHash("sha256").update(sql!).digest("hex");
         const existing = await client.query(

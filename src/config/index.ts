@@ -8,6 +8,7 @@ config({
   quiet: true,
 });
 const schema = yup.object({
+  EVIDENCE_ENABLED: yup.boolean().default(false),
   INVESTIGATIONS_ENABLED: yup.boolean().default(false),
   HOST: yup.string().default("127.0.0.1"),
   PORT: yup.number().integer().min(1).max(65535).default(3001),
@@ -41,6 +42,7 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env) => {
     .trim()
     .replace(/^(['"])(.*)\1$/, "$2");
   return {
+    evidenceEnabled: settings.EVIDENCE_ENABLED,
     investigationsEnabled: settings.INVESTIGATIONS_ENABLED,
     grokApiKey: (env.XAI_API_KEY ?? "").trim(),
     grokModel: (env.XAI_MODEL ?? "").trim(),

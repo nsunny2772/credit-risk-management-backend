@@ -89,3 +89,7 @@ The synthetic scanned August statement and expected extraction values are in `fi
 The deterministic overdue criterion, case-scoped assessment APIs, idempotent runs and append-only history are implemented. Read [Day 2 setup, API and verification](docs/day-2-assessments.md). The seeded case produces Criterion met, ₹24,000 unpaid and 96 days overdue. Saved runs retain original calculation inputs, policy text/version and evidence; later evidence changes require a fresh run. The frontend can select earlier snapshots and open their calculation/source records. Axis checks remain Not configured.
 
 Verified locally with isolated PostgreSQL 17: 30 backend tests (including three database integration checks), lint, strict types and production build. Day 2 features are delivered through feature-named task branches, with one commit per PR into dev. Each PR passes CI and merges before the next feature commit is created. The earlier hourly batch schedule was removed at the user’s request. Promotion from dev to main and deployment remain separate actions.
+
+## Day 4 progress
+
+Missing-statement requests can now be recorded against the existing open synthetic review case. Apply migration 005 and explicitly set `EVIDENCE_ENABLED=true` for the local synthetic demo. This gate is separate from Grok access, disabled by default, and is not production authentication. Requests do not verify statements or change financial records. Upload, OCR, analyst verification and reassessment integration remain in progress. See [the evidence-request API](docs/day-4-evidence.md).
