@@ -1,0 +1,146 @@
+[
+  {
+    "page": 1,
+    "text": "SYNTHETIC BANK STATEMENT",
+    "confidence": 0.9838664531707764,
+    "box": [93, 115, 752, 164]
+  },
+  {
+    "page": 1,
+    "text": "For software demonstration only - not a bank document",
+    "confidence": 0.9895346760749817,
+    "box": [92, 200, 854, 243]
+  },
+  {
+    "page": 1,
+    "text": "Business: Kaveri Precision Works",
+    "confidence": 0.9845937490463257,
+    "box": [96, 269, 539, 306]
+  },
+  {
+    "page": 1,
+    "text": "Borrower: B-2084 Account: A-2084 Masked number: **** 1842",
+    "confidence": 0.9724987149238586,
+    "box": [94, 326, 975, 372]
+  },
+  {
+    "page": 1,
+    "text": "Period: 01 August 2026 to 31 August 2026",
+    "confidence": 0.9905204772949219,
+    "box": [95, 393, 673, 438]
+  },
+  {
+    "page": 1,
+    "text": "Currency: INR",
+    "confidence": 0.9931122660636902,
+    "box": [93, 458, 286, 507]
+  },
+  {
+    "page": 1,
+    "text": "Opening balance: 40,000.00",
+    "confidence": 0.9801086783409119,
+    "box": [96, 523, 481, 564]
+  },
+  {
+    "page": 1,
+    "text": "Date",
+    "confidence": 0.9994716048240662,
+    "box": [92, 679, 154, 718]
+  },
+  {
+    "page": 1,
+    "text": "Description / reference",
+    "confidence": 0.9962657690048218,
+    "box": [346, 677, 600, 713]
+  },
+  {
+    "page": 1,
+    "text": "Credit INR",
+    "confidence": 0.9962450861930847,
+    "box": [1046, 673, 1161, 709]
+  },
+  {
+    "page": 1,
+    "text": "Debit INR",
+    "confidence": 0.9906368255615234,
+    "box": [1315, 672, 1425, 708]
+  },
+  {
+    "page": 1,
+    "text": "10 Aug 2026",
+    "confidence": 0.986254870891571,
+    "box": [94, 764, 243, 803]
+  },
+  {
+    "page": 1,
+    "text": "Customer receipts",
+    "confidence": 0.9746804237365723,
+    "box": [348, 766, 550, 797]
+  },
+  {
+    "page": 1,
+    "text": "86,000.00",
+    "confidence": 0.99720299243927,
+    "box": [1046, 761, 1162, 797]
+  },
+  {
+    "page": 1,
+    "text": "20 Aug 2026",
+    "confidence": 0.9913570880889893,
+    "box": [95, 864, 243, 903]
+  },
+  {
+    "page": 1,
+    "text": "Supplier payment",
+    "confidence": 0.998908519744873,
+    "box": [346, 862, 547, 899]
+  },
+  {
+    "page": 1,
+    "text": "85,000.00",
+    "confidence": 0.9979587197303772,
+    "box": [1316, 859, 1432, 894]
+  },
+  {
+    "page": 1,
+    "text": "",
+    "confidence": 0.0,
+    "box": [1048, 879, 1058, 888]
+  },
+  {
+    "page": 1,
+    "text": "28 Aug 2026",
+    "confidence": 0.9936322569847107,
+    "box": [93, 961, 245, 1005]
+  },
+  {
+    "page": 1,
+    "text": "Transfer SYN-UTR-24000",
+    "confidence": 0.9844866394996643,
+    "box": [348, 962, 617, 994]
+  },
+  {
+    "page": 1,
+    "text": "24,000.00",
+    "confidence": 0.9971085786819458,
+    "box": [1045, 958, 1163, 996]
+  },
+  {
+    "page": 1,
+    "text": "Closing balance: INR 65,000.00",
+    "confidence": 0.9972861409187317,
+    "box": [98, 1153, 525, 1193]
+  },
+  {
+    "page": 1,
+    "text": "Transfer allocation is not confirmed by this statement.",
+    "confidence": 0.9772238731384277,
+    "box": [100, 1285, 831, 1319]
+  },
+  {
+    "page": 1,
+    "text": "SYnTHETIC FIXTURE / PAGE 1 OF 1 / NO PERSONAL DATA",
+    "confidence": 0.8814098238945007,
+    "box": [101, 2141, 729, 2174]
+  }
+]

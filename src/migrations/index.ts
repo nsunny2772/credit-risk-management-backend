@@ -9,6 +9,7 @@ import { policySearch } from "@migrations/policy-search";
 import { investigationRuns } from "@migrations/investigation-runs";
 import { evidenceRequests } from "@migrations/evidence-requests";
 import { statementDocuments } from "@migrations/statement-documents";
+import { statementExtractions } from "@migrations/statement-extractions";
 import { schema } from "@migrations/schema";
 import { seed } from "@migrations/seed";
 import { seedPolicies } from "@migrations/policies";
@@ -43,6 +44,7 @@ const run = async () => {
         ["004", investigationRuns],
         ["005", evidenceRequests],
         ["006", statementDocuments],
+        ["007", statementExtractions],
       ]) {
         const checksum = createHash("sha256").update(sql!).digest("hex");
         const existing = await client.query(
