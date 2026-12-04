@@ -25,7 +25,9 @@ export const errorHandler: ErrorRequestHandler = (
       ? 400
       : type === "entity.too.large"
         ? 413
-        : 500;
+        : type === "encoding.unsupported"
+          ? 415
+          : 500;
   response.status(status).json({
     requestId: response.locals.requestId,
     error: {
