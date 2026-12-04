@@ -103,3 +103,7 @@ Analyst verification now saves reviewed statement values atomically, updates cov
 ## Supporting workbench APIs
 
 Portfolio flags, the review queue, recorded case activity and exact historical investigation-event snapshots now have bounded read APIs. Policy configuration is reported separately from source retrieval using the same dated source/hash validation as the deterministic engine. See [workbench API contracts](docs/workbench-api.md). These endpoints remain scoped to the seeded synthetic demo; production identity and approvals are later work.
+
+## Final backend acceptance
+
+All 76 backend checks pass with four isolated local PostgreSQL databases and real local PaddleOCR, including the complete two-agent → evidence → verification → reassessment lifecycle. No tests were skipped in that run; formatting, lint, strict types and production build passed. Grok uses an explicit transport double for repeatable acceptance; hosted execution remains deferred. Read [V1 acceptance setup and boundaries](docs/v1-acceptance.md). The original ₹24,000/96-day result and immutable earlier snapshot are preserved after statement verification.
