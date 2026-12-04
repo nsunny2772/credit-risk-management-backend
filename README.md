@@ -99,3 +99,7 @@ Statement source uploads are now implemented for the synthetic PNG fixture. Migr
 Local statement OCR now runs through an explicit Python CPU runtime configured with `OCR_PYTHON` and `ocr/requirements.txt`. Extraction attempts and source regions/confidence are retained for analyst review; failed or interrupted work can be retried. Results remain unverified and do not enter cash-flow observations until the verification feature is complete.
 
 Analyst verification now saves reviewed statement values atomically, updates coverage, and fulfils the evidence request. A fresh assessment records updated cash-flow observations using a server-recorded evidence timestamp while preserving the fixed financial assessment date and earlier snapshots. Statement transfers remain account evidence; they are never posted as loan repayments. Axis checks remain Not configured. The source-linked frontend review action is enabled when this API is available.
+
+## Supporting workbench APIs
+
+Portfolio flags, the review queue, recorded case activity and exact historical investigation-event snapshots now have bounded read APIs. Policy configuration is reported separately from source retrieval using the same dated source/hash validation as the deterministic engine. See [workbench API contracts](docs/workbench-api.md). These endpoints remain scoped to the seeded synthetic demo; production identity and approvals are later work.
