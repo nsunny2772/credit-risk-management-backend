@@ -7,6 +7,7 @@ import { createBorrowerRoutes } from "@routes/borrower.routes";
 import { createEvidenceRequestRoutes } from "@routes/evidence-request.routes";
 import { createStatementDocumentRoutes } from "@routes/statement-document.routes";
 import { createStatementExtractionRoutes } from "@routes/statement-extraction.routes";
+import { createStatementVerificationRoutes } from "@routes/statement-verification.routes";
 import { createHealthRoutes } from "@routes/health.routes";
 import { createInvestigationRoutes } from "@routes/investigation.routes";
 
@@ -28,5 +29,9 @@ export const createRoutes = (
     createStatementDocumentRoutes(database, config.evidenceEnabled),
   );
   router.use("/api", createStatementExtractionRoutes(database, config));
+  router.use(
+    "/api",
+    createStatementVerificationRoutes(database, config.evidenceEnabled),
+  );
   return router;
 };

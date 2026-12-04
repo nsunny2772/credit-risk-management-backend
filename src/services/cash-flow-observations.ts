@@ -5,8 +5,12 @@ import type {
 
 export const observeCashFlow = ({
   assessmentDate,
+  evidenceRecordedAt,
   evidence,
 }: AssessmentInputs): CashFlowObservation[] => {
+  const cutoff = new Date(
+    evidenceRecordedAt ?? `${assessmentDate}T23:59:59.999Z`,
+  ).getTime();
   const previous = new Map<string, { period: string; inflow: bigint }>();
   return [...evidence.statements]
     .filter(
@@ -21,8 +25,8 @@ export const observeCashFlow = ({
       const verified =
         statement.status === "verified" &&
         Boolean(statement.verifiedAt) &&
-        new Date(statement.verifiedAt!).toISOString().slice(0, 10) <=
-          assessmentDate;
+        Number.isFinite(cutoff) &&
+        new Date(statement.verifiedAt!).getTime() <= cutoff;
       const base: CashFlowObservation = {
         statementId: statement.id,
         accountId: statement.accountId,

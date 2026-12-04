@@ -36,6 +36,7 @@ export interface CashFlowObservation {
 }
 
 export interface AssessmentInputs {
+  evidenceRecordedAt?: string;
   assessmentDate: string;
   borrower: Borrower;
   evidence: Evidence;
