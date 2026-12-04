@@ -6,6 +6,7 @@ import type {
   CalculationRow,
   LoanCheck,
 } from "@models/assessment.model";
+import type { Policy } from "@models/borrower.model";
 import { observeCashFlow } from "@services/cash-flow-observations";
 import { AppError } from "@utils/app-error";
 
@@ -38,19 +39,23 @@ const amount = (value: string) => {
   return BigInt(value);
 };
 
+export const isConfiguredOverduePolicy = (
+  policy: Policy,
+  assessmentDate: string,
+) =>
+  policy.id === DEMO_POLICY_ID &&
+  policy.issuer === "RBI" &&
+  policy.configurationStatus === "source_verified" &&
+  policy.effectiveFrom === "2026-07-01" &&
+  policy.assessmentDate === assessmentDate &&
+  policy.contentSha256 === PASSAGE_HASH &&
+  createHash("sha256").update(policy.passage).digest("hex") === PASSAGE_HASH &&
+  assessmentDate === "2026-09-04";
+
 export const evaluateOverdue = (inputs: AssessmentInputs): AssessmentResult => {
   const { assessmentDate, borrower, evidence, policy } = inputs;
   const asOf = calendarDay(assessmentDate);
-  const validPolicy =
-    policy.id === DEMO_POLICY_ID &&
-    policy.issuer === "RBI" &&
-    policy.configurationStatus === "source_verified" &&
-    policy.effectiveFrom === "2026-07-01" &&
-    policy.assessmentDate === assessmentDate &&
-    policy.contentSha256 === PASSAGE_HASH &&
-    createHash("sha256").update(policy.passage).digest("hex") ===
-      PASSAGE_HASH &&
-    assessmentDate === "2026-09-04";
+  const validPolicy = isConfiguredOverduePolicy(policy, assessmentDate);
   const result: AssessmentResult = {
     engineVersion: "term-loan-overdue-v1",
     status: "not_configured",
