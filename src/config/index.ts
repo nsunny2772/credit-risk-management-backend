@@ -42,6 +42,8 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env) => {
     .trim()
     .replace(/^(['"])(.*)\1$/, "$2");
   return {
+    ocrPython: (env.OCR_PYTHON ?? "").trim(),
+    ocrCacheDirectory: (env.OCR_CACHE_DIRECTORY ?? "").trim(),
     evidenceEnabled: settings.EVIDENCE_ENABLED,
     investigationsEnabled: settings.INVESTIGATIONS_ENABLED,
     grokApiKey: (env.XAI_API_KEY ?? "").trim(),
