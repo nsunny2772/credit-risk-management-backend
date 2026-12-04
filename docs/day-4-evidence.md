@@ -32,3 +32,49 @@ The synthetic format parser retains recognized text, page 1 regions, bounding bo
 One extraction runs per synthetic case, with a 90-second worker timeout and thirty-attempt limit. Interrupted work becomes a retryable failure after 180 seconds. Processing is tied to the API process; background queue/resumption is later work. Original image bytes are copied to a private temporary file for inference and removed afterwards.
 
 Real local acceptance can be exercised with `OCR_TEST_PYTHON` and `EVIDENCE_TEST_DATABASE_URL` on a fresh isolated local Day 4 database. The committed OCR region fixture was captured from an actual PaddleOCR 3.3.2/Paddle 3.2.0 run; parser tests using it are separate from that real-runtime integration.
+
+## Analyst verification and reassessment
+
+Migration 008 preserves immutable verification records linked to the source document, extraction attempt and statement period. `GET /api/cases/C-2084/documents/:documentId/verifications` returns `{ verifications: [...] }`. `POST` at the same path requires a UUID `Idempotency-Key` and reviewed fields:
+
+```json
+{
+  "extractionId": "a-completed-extraction-uuid",
+  "borrowerId": "B-2084",
+  "accountId": "A-2084",
+  "period": "2026-08-01",
+  "currency": "INR",
+  "openingPaise": "4000000",
+  "closingPaise": "6500000",
+  "transactions": [
+    {
+      "bookedOn": "2026-08-10",
+      "amountPaise": "8600000",
+      "description": "Customer receipts",
+      "page": 1,
+      "row": 1
+    },
+    {
+      "bookedOn": "2026-08-20",
+      "amountPaise": "-8500000",
+      "description": "Supplier payment",
+      "page": 1,
+      "row": 2
+    },
+    {
+      "bookedOn": "2026-08-28",
+      "amountPaise": "2400000",
+      "description": "Transfer SYN-UTR-24000",
+      "page": 1,
+      "row": 3
+    }
+  ],
+  "confirmed": true
+}
+```
+
+All amounts are integer-paise strings, with nonzero signed transactions, unique source rows, valid dates within the requested month and reconciled balances. The server checks borrower/account/period ownership and a completed extraction from this source. It does not accept a caller-provided verification time, actor or repayment allocation. This remains an explicitly enabled synthetic demo; its server-recorded `synthetic-demo-review` actor is not bank authentication.
+
+Verification atomically records reviewed values and the actual verification timestamp, creates source-linked account transactions, marks statement coverage verified and fulfils the evidence request. It does not post any loan repayment or alter an existing assessment. Repeating the same request key and values returns the original verification; changing values under that key is rejected. A verified period is immutable in V1; consequential corrections belong to the later approval workflow.
+
+Run the existing assessment endpoint again to save new observations. Financial assessment date stays 4 September 2026 under the verified archived RBI scope. A new server-owned `inputs.evidenceRecordedAt` records when the refreshed statement evidence was known, allowing a statement reviewed later to update historical cash-flow observations without backdating its audit timestamp. Older snapshots retain their inputs, evidence, policy and results. Repayment date/verification filtering and the deterministic overdue calculation are unchanged. Axis checks remain **Not configured**.

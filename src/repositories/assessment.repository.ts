@@ -78,7 +78,11 @@ const createAssessmentRepository = (database: AppDatabase) => {
           "POLICY_NOT_CONFIGURED",
           "The dated RBI policy source is not configured",
         );
+      const recorded = await db.query<{ recordedAt: Date }>(
+        'SELECT clock_timestamp() AS "recordedAt"',
+      );
       const inputs = {
+        evidenceRecordedAt: recorded.rows[0]!.recordedAt.toISOString(),
         assessmentDate: workspace.borrower.assessmentDate,
         borrower: workspace.borrower,
         evidence: workspace.evidence,
