@@ -93,3 +93,5 @@ Verified locally with isolated PostgreSQL 17: 30 backend tests (including three 
 ## Day 4 progress
 
 Missing-statement requests can now be recorded against the existing open synthetic review case. Apply migration 005 and explicitly set `EVIDENCE_ENABLED=true` for the local synthetic demo. This gate is separate from Grok access, disabled by default, and is not production authentication. Requests do not verify statements or change financial records. Upload, OCR, analyst verification and reassessment integration remain in progress. See [the evidence-request API](docs/day-4-evidence.md).
+
+Statement source uploads are now implemented for the synthetic PNG fixture. Migration 006 preserves source bytes and checksums with case-scoped access, validation, bounded storage and idempotent retry. Upload sets coverage to pending verification; it does not approve extracted values or update repayments. Local OCR and analyst verification remain pending.
