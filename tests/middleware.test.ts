@@ -9,7 +9,11 @@ import { withServer } from "@tests/http-test-server";
 const app = (env: NodeJS.ProcessEnv = {}) =>
   createApp({
     database: { configured: false, check: async () => false },
-    config: loadConfig({ LOG_LEVEL: "silent", ...env }),
+    config: loadConfig({
+      APPLICATION_MODE: "legacy_demo",
+      LOG_LEVEL: "silent",
+      ...env,
+    }),
   });
 
 describe("backend middleware", () => {
@@ -118,11 +122,12 @@ describe("backend middleware", () => {
   });
   it("validates middleware settings without echoing environment values", () => {
     assert.throws(
-      () => loadConfig({ RATE_LIMIT_MAX: "-1" }),
+      () =>
+        loadConfig({ APPLICATION_MODE: "legacy_demo", RATE_LIMIT_MAX: "-1" }),
       /Invalid environment configuration/,
     );
     assert.throws(
-      () => loadConfig({ CORS_ORIGIN: "*" }),
+      () => loadConfig({ APPLICATION_MODE: "legacy_demo", CORS_ORIGIN: "*" }),
       /Invalid environment configuration/,
     );
   });

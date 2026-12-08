@@ -11,6 +11,8 @@ import { evidenceRequests } from "@migrations/evidence-requests";
 import { statementDocuments } from "@migrations/statement-documents";
 import { statementExtractions } from "@migrations/statement-extractions";
 import { statementVerifications } from "@migrations/statement-verifications";
+import { underwritingPolicies } from "@migrations/underwriting-policies";
+import { underwriting } from "@migrations/underwriting";
 import { schema } from "@migrations/schema";
 import { seed } from "@migrations/seed";
 import { seedPolicies } from "@migrations/policies";
@@ -47,6 +49,8 @@ const run = async () => {
         ["006", statementDocuments],
         ["007", statementExtractions],
         ["008", statementVerifications],
+        ["009", underwriting],
+        ["010", underwritingPolicies],
       ]) {
         const checksum = createHash("sha256").update(sql!).digest("hex");
         const existing = await client.query(

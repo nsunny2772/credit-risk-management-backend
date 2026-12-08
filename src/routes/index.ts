@@ -2,6 +2,7 @@ import { Router } from "express";
 
 import { loadConfig, type Config } from "@config";
 import type { AppDatabase } from "@repositories/borrower.repository";
+import { createUnderwritingRoutes } from "@routes/underwriting.routes";
 import { createAssessmentRoutes } from "@routes/assessment.routes";
 import { createBorrowerRoutes } from "@routes/borrower.routes";
 import { createEvidenceRequestRoutes } from "@routes/evidence-request.routes";
@@ -18,6 +19,20 @@ export const createRoutes = (
 ) => {
   const router = Router();
   router.use("/health", createHealthRoutes(database));
+  router.get("/api/platform", (_request, response) =>
+    response.json({
+      mode: config.applicationMode,
+      authentication:
+        config.authIssuer && config.authJwksUrl
+          ? "configured"
+          : "not_configured",
+      retrieval: "pgvector",
+    }),
+  );
+  if (config.applicationMode === "underwriting") {
+    router.use("/api/underwriting", createUnderwritingRoutes(database, config));
+    return router;
+  }
   router.use("/api", createBorrowerRoutes(database));
   router.use("/api", createAssessmentRoutes(database));
   router.use("/api", createInvestigationRoutes(database, config));

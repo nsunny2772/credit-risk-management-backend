@@ -104,6 +104,7 @@ suite("investigation PostgreSQL and HTTP integration", function () {
       const app = createApp({
         database,
         config: loadConfig({
+          APPLICATION_MODE: "legacy_demo",
           NODE_ENV: "test",
           INVESTIGATIONS_ENABLED: "true",
           XAI_API_KEY: "test-only",

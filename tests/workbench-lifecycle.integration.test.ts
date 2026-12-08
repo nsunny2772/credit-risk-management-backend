@@ -31,6 +31,7 @@ const python = process.env.OCR_TEST_PYTHON;
           createApp({
             database,
             config: loadConfig({
+              APPLICATION_MODE: "legacy_demo",
               NODE_ENV: "test",
               EVIDENCE_ENABLED: "true",
               INVESTIGATIONS_ENABLED: "true",

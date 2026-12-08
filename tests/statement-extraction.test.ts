@@ -157,6 +157,7 @@ const python = process.env.OCR_TEST_PYTHON;
           createApp({
             database: db,
             config: loadConfig({
+              APPLICATION_MODE: "legacy_demo",
               EVIDENCE_ENABLED: "true",
               OCR_PYTHON: python,
               OCR_CACHE_DIRECTORY: "/tmp/credit-risk-ocr-cache",
