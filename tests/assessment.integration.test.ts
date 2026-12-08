@@ -36,7 +36,13 @@ const connectionString = process.env.TEST_DATABASE_URL;
 
     it("serializes duplicate requests and scopes snapshot reads to the case", async () => {
       await withServer(
-        createApp({ database, config: loadConfig({ LOG_LEVEL: "silent" }) }),
+        createApp({
+          database,
+          config: loadConfig({
+            APPLICATION_MODE: "legacy_demo",
+            LOG_LEVEL: "silent",
+          }),
+        }),
         async (base) => {
           const requestKey = await key();
           const results = await Promise.all(

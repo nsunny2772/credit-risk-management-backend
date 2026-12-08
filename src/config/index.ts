@@ -8,6 +8,10 @@ config({
   quiet: true,
 });
 const schema = yup.object({
+  APPLICATION_MODE: yup
+    .string()
+    .oneOf(["underwriting", "legacy_demo"])
+    .default("underwriting"),
   EVIDENCE_ENABLED: yup.boolean().default(false),
   INVESTIGATIONS_ENABLED: yup.boolean().default(false),
   HOST: yup.string().default("127.0.0.1"),
@@ -42,6 +46,14 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env) => {
     .trim()
     .replace(/^(['"])(.*)\1$/, "$2");
   return {
+    embeddingUrl: (env.EMBEDDING_URL ?? "http://127.0.0.1:8081").trim(),
+    embeddingApiKey: (env.EMBEDDING_API_KEY ?? "").trim(),
+    embeddingRevision: (env.EMBEDDING_REVISION ?? "").trim(),
+    applicationMode: settings.APPLICATION_MODE,
+    authBaseUrl: (env.NEON_AUTH_BASE_URL ?? "").trim(),
+    authJwksUrl: (env.NEON_AUTH_JWKS_URL ?? "").trim(),
+    authIssuer: (env.NEON_AUTH_ISSUER ?? "").trim(),
+    authAudience: (env.NEON_AUTH_AUDIENCE ?? "").trim(),
     ocrPython: (env.OCR_PYTHON ?? "").trim(),
     ocrCacheDirectory: (env.OCR_CACHE_DIRECTORY ?? "").trim(),
     evidenceEnabled: settings.EVIDENCE_ENABLED,

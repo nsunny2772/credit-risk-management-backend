@@ -75,7 +75,10 @@ const url = process.env.EVIDENCE_TEST_DATABASE_URL;
         await withServer(
           createApp({
             database: db,
-            config: loadConfig({ LOG_LEVEL: "silent" }),
+            config: loadConfig({
+              APPLICATION_MODE: "legacy_demo",
+              LOG_LEVEL: "silent",
+            }),
           }),
           async (base) => {
             const portfolio = await (

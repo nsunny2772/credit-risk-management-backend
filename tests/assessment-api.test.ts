@@ -8,7 +8,10 @@ describe("assessment request validation", () => {
   it("requires a UUID request key and server-owned evidence", async () => {
     const app = createApp({
       database: { configured: false, check: async () => false },
-      config: loadConfig({ LOG_LEVEL: "silent" }),
+      config: loadConfig({
+        APPLICATION_MODE: "legacy_demo",
+        LOG_LEVEL: "silent",
+      }),
     });
     await withServer(app, async (base) => {
       const url = `${base}/api/cases/C-2084/assessments`;

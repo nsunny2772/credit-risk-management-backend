@@ -13,7 +13,13 @@ const database = { configured: false, check: async () => false };
 describe("evidence request boundary", () => {
   it("keeps synthetic writes disabled by default", async () => {
     await withServer(
-      createApp({ database, config: loadConfig({ LOG_LEVEL: "silent" }) }),
+      createApp({
+        database,
+        config: loadConfig({
+          APPLICATION_MODE: "legacy_demo",
+          LOG_LEVEL: "silent",
+        }),
+      }),
       async (base) => {
         assert.equal(
           (await fetch(`${base}/api/cases/C-2084/evidence-requests`)).status,
@@ -75,7 +81,11 @@ const url = process.env.EVIDENCE_TEST_DATABASE_URL;
       await withServer(
         createApp({
           database: db,
-          config: loadConfig({ EVIDENCE_ENABLED: "true", LOG_LEVEL: "silent" }),
+          config: loadConfig({
+            APPLICATION_MODE: "legacy_demo",
+            EVIDENCE_ENABLED: "true",
+            LOG_LEVEL: "silent",
+          }),
         }),
         async (base) => {
           const endpoint = `${base}/api/cases/C-2084/evidence-requests`;
