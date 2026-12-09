@@ -21,8 +21,14 @@ const url = process.env.UNDERWRITING_TEST_DATABASE_URL;
       const alice = { subject: "alice-" + uuid() };
       const bob = { subject: "bob-" + uuid() };
       try {
-        const a = await repository.createOrganization(alice, "Bank A");
-        const b = await repository.createOrganization(bob, "Bank B");
+        const a = await repository.createOrganization({
+          identity: alice,
+          name: "Bank A",
+        });
+        const b = await repository.createOrganization({
+          identity: bob,
+          name: "Bank B",
+        });
         assert.deepEqual(
           (await repository.organizations(alice)).map((row) => row.id),
           [a.id],
@@ -41,21 +47,57 @@ const url = process.env.UNDERWRITING_TEST_DATABASE_URL;
           currency: "INR" as const,
         };
         const key = uuid();
-        const row = await repository.create(alice, a.id, input, key);
+        const row = await repository.create({
+          identity: alice,
+          organizationId: a.id,
+          input: input,
+          requestKey: key,
+        });
         assert.equal(
-          (await repository.create(alice, a.id, input, key)).id,
+          (
+            await repository.create({
+              identity: alice,
+              organizationId: a.id,
+              input: input,
+              requestKey: key,
+            })
+          ).id,
           row.id,
         );
         await assert.rejects(
-          repository.create(alice, a.id, { ...input, termMonths: 12 }, key),
+          repository.create({
+            identity: alice,
+            organizationId: a.id,
+            input: { ...input, termMonths: 12 },
+            requestKey: key,
+          }),
           /already used/,
         );
         assert.equal(
-          (await repository.find(alice, a.id, row.id)).requestedAmountPaise,
+          (
+            await repository.find({
+              identity: alice,
+              organizationId: a.id,
+              id: row.id,
+            })
+          ).requestedAmountPaise,
           "10000000",
         );
-        await assert.rejects(repository.list(alice, b.id), /permission/);
-        await assert.rejects(repository.find(bob, b.id, row.id), /not found/);
+        await assert.rejects(
+          repository.list({
+            identity: alice,
+            organizationId: b.id,
+          }),
+          /permission/,
+        );
+        await assert.rejects(
+          repository.find({
+            identity: bob,
+            organizationId: b.id,
+            id: row.id,
+          }),
+          /not found/,
+        );
         await database
           .transaction(async (db) => {
             await db.query(

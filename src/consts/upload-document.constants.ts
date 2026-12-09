@@ -1,4 +1,30 @@
 export const DOCUMENT_ERRORS = {
+  DOCUMENT_NOT_FOUND: {
+    code: "DOCUMENT_NOT_FOUND",
+    message: "Document not found",
+  },
+  APPLICATION_NOT_FOUND: {
+    code: "APPLICATION_NOT_FOUND",
+    message: "Loan application not found",
+  },
+  REQUEST_KEY_CONFLICT: {
+    code: "REQUEST_KEY_CONFLICT",
+    message: "This request key was used for different document details",
+  },
+  POLICY_VERSION_EXISTS: {
+    code: "POLICY_VERSION_EXISTS",
+    message: "This policy version already has an original or pending upload",
+  },
+  DOCUMENT_CAPACITY: {
+    code: "DOCUMENT_CAPACITY",
+    message: "Organization document capacity reached",
+  },
+  DOCUMENT_DUPLICATE: {
+    code: "DOCUMENT_DUPLICATE",
+    message:
+      "This document is already attached in this policy version or loan application",
+  },
+  FORBIDDEN: { code: "FORBIDDEN", message: "You cannot upload this document" },
   UPLOAD_INITIALIZATION_FAILED: {
     code: "UPLOAD_INITIALIZATION_FAILED",
     message: "Unable to initialize the document upload",

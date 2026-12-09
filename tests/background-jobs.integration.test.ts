@@ -86,14 +86,14 @@ const redisUrl = process.env.JOB_TEST_REDIS_URL;
       const worker = createWorkerService({ config, database, storage, logger });
       const repository = createApplicationRepository(database);
       const identity = { subject: "worker-fixture-" + uuid() };
-      const organization = await repository.createOrganization(
-        identity,
-        "Synthetic background bank",
-      );
-      const foreign = await repository.createOrganization(
-        identity,
-        "Other synthetic bank",
-      );
+      const organization = await repository.createOrganization({
+        identity: identity,
+        name: "Synthetic background bank",
+      });
+      const foreign = await repository.createOrganization({
+        identity: identity,
+        name: "Other synthetic bank",
+      });
       let failEnqueue = true;
       const app = express();
       app.use(express.json());

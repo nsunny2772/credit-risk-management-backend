@@ -1,74 +1,105 @@
-import pg, { type QueryResult, type QueryResultRow } from "pg";
+import type { QueryResultRow } from "pg";
 
-export interface DatabaseSession {
-  configured: boolean;
-  check: () => Promise<boolean>;
-  query: <Row extends QueryResultRow = QueryResultRow>(
-    text: string,
-    params?: unknown[],
-  ) => Promise<QueryResult<Row>>;
-}
+import { createDataSource } from "@connection/data-source";
+import type {
+  DatabaseQueryResult,
+  DatabaseSession,
+  RunnerQueryInput,
+} from "@src/types/database.types";
+
+export type {
+  DatabaseSession,
+  Database,
+  HealthDatabase,
+} from "@src/types/database.types";
 
 export const createDatabase = (connectionString: string) => {
-  const pool = connectionString
-    ? new pg.Pool({
-        connectionString,
-        max: 10,
-        connectionTimeoutMillis: 10000,
-        idleTimeoutMillis: 30000,
-        query_timeout: 10000,
-      })
+  const configured = Boolean(connectionString);
+  const source = configured
+    ? createDataSource({ connectionString })
     : undefined;
-  pool?.on("error", () =>
-    console.error("Unexpected idle database connection error"),
-  );
-
-  const configured = Boolean(pool);
-
-  const query = <Row extends QueryResultRow = QueryResultRow>(
+  let initialization: Promise<unknown> | undefined;
+  let closed = false;
+  const initialize = async () => {
+    if (!source || closed)
+      throw new Error("Database is not configured or is closed");
+    if (!source.isInitialized) {
+      initialization ??= source.initialize().finally(() => {
+        initialization = undefined;
+      });
+      await initialization;
+    }
+    return source;
+  };
+  const runQuery = async <Row extends QueryResultRow = QueryResultRow>({
+    runner,
+    text,
+    params,
+  }: RunnerQueryInput): Promise<DatabaseQueryResult<Row>> => {
+    const result = await runner.query(text, params, true);
+    return { rows: result.records as Row[], rowCount: result.affected ?? null };
+  };
+  const query = async <Row extends QueryResultRow = QueryResultRow>(
     text: string,
     params?: unknown[],
   ) => {
-    if (!pool) throw new Error("Database is not configured");
-    return pool.query<Row>(text, params);
+    const dataSource = await initialize();
+    const runner = dataSource.createQueryRunner();
+    try {
+      const result = await runQuery<Row>({ runner, text, params });
+      return result;
+    } finally {
+      await runner.release();
+    }
   };
-
   const check = async () => {
-    if (!pool) return false;
-    await pool.query("SELECT 1");
+    if (!configured) return false;
+    await query("SELECT 1");
     return true;
   };
-
   const close = async () => {
-    await pool?.end();
+    closed = true;
+    try {
+      await initialization;
+    } finally {
+      if (source?.isInitialized) await source.destroy();
+    }
   };
-
   const transaction = async <T>(
     run: (session: DatabaseSession) => Promise<T>,
   ) => {
-    if (!pool) throw new Error("Database is not configured");
-    const client = await pool.connect();
+    const dataSource = await initialize();
+    const runner = dataSource.createQueryRunner();
     try {
-      await client.query("BEGIN");
-      const sessionQuery: DatabaseSession["query"] = (text, params) =>
-        client.query(text, params);
+      await runner.connect();
+      await runner.startTransaction();
+      const sessionQuery: DatabaseSession["query"] = async <
+        Row extends QueryResultRow = QueryResultRow,
+      >(
+        text: string,
+        params?: unknown[],
+      ) => {
+        const result = await runQuery<Row>({ runner, text, params });
+        return result;
+      };
+      const sessionCheck = async () => {
+        await runQuery({ runner, text: "SELECT 1" });
+        return true;
+      };
       const result = await run({
         configured: true,
+        manager: runner.manager,
         query: sessionQuery,
-        check: async () => true,
+        check: sessionCheck,
       });
-      await client.query("COMMIT");
+      await runner.commitTransaction();
       return result;
     } catch (error) {
-      await client.query("ROLLBACK");
+      if (runner.isTransactionActive) await runner.rollbackTransaction();
       throw error;
     } finally {
-      client.release();
+      await runner.release();
     }
   };
-
   return { configured, query, check, close, transaction };
 };
-
-export type Database = ReturnType<typeof createDatabase>;
-export type HealthDatabase = Pick<Database, "configured" | "check">;

@@ -28,8 +28,14 @@ const url = process.env.UNDERWRITING_TEST_DATABASE_URL;
       const applications = createApplicationRepository(database);
       const user = { subject: "upload-owner-" + uuid() },
         foreign = { subject: "foreign-owner-" + uuid() };
-      const a = await applications.createOrganization(user, "Upload Bank A"),
-        b = await applications.createOrganization(foreign, "Upload Bank B");
+      const a = await applications.createOrganization({
+          identity: user,
+          name: "Upload Bank A",
+        }),
+        b = await applications.createOrganization({
+          identity: foreign,
+          name: "Upload Bank B",
+        });
       const input = {
         borrowerName: "Synthetic borrower",
         borrowerType: "company" as const,
@@ -39,14 +45,27 @@ const url = process.env.UNDERWRITING_TEST_DATABASE_URL;
         purpose: "Synthetic test",
         currency: "INR" as const,
       };
-      await applications.create(user, a.id, input, uuid());
-      await applications.create(foreign, b.id, input, uuid());
+      await applications.create({
+        identity: user,
+        organizationId: a.id,
+        input: input,
+        requestKey: uuid(),
+      });
+      await applications.create({
+        identity: foreign,
+        organizationId: b.id,
+        input: input,
+        requestKey: uuid(),
+      });
       const body = Buffer.from("%PDF-1.7\nSynthetic original\n%%EOF");
       const sha256 = createHash("sha256").update(body).digest("hex");
       const objects = new Map<string, ObjectMetadata>();
       const uploads = new Map<
         string,
-        { key: string; metadata: ObjectMetadata }
+        {
+          key: string;
+          metadata: ObjectMetadata;
+        }
       >();
       let downloads = 0;
       const storage: DocumentStorage = {

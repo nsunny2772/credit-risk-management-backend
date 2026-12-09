@@ -1,7 +1,6 @@
 import express from "express";
 
 import createJobProducer from "@src/queues/background.queue";
-
 import type { AppDatabase } from "@repositories/borrower.repository";
 import { createRoutes } from "@routes";
 import { errorHandler } from "@middlewares/error-handler";

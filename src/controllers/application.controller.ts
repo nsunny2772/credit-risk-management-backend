@@ -6,17 +6,17 @@ import {
   underwritingAgents,
   type Identity,
 } from "@models/underwriting.model";
-import type { ApplicationRepository } from "@repositories/application.repository";
+import type { ApplicationRepository } from "@src/types/repository.types";
 import { AppError } from "@utils/app-error";
 
 const createApplicationController = (repository: ApplicationRepository) => {
   const identity = (response: Response) => response.locals.identity as Identity;
   const organizationId = (request: Request) =>
     z.string().uuid().parse(request.params.organizationId);
-  const organizations = async (_request: Request, response: Response) =>
-    response.json({
-      organizations: await repository.organizations(identity(response)),
-    });
+  const organizations = async (_request: Request, response: Response) => {
+    const entries = await repository.organizations(identity(response));
+    response.json({ organizations: entries });
+  };
   const createOrganization = async (request: Request, response: Response) => {
     const input = z
       .object({ name: z.string().trim().min(1).max(200) })
@@ -28,14 +28,11 @@ const createApplicationController = (repository: ApplicationRepository) => {
         "INVALID_ORGANIZATION",
         "Provide an organization name",
       );
-    response
-      .status(201)
-      .json(
-        await repository.createOrganization(
-          identity(response),
-          input.data.name,
-        ),
-      );
+    const organization = await repository.createOrganization({
+      identity: identity(response),
+      name: input.data.name,
+    });
+    response.status(201).json(organization);
   };
   const list = async (request: Request, response: Response) => {
     const cursor = z
@@ -48,13 +45,12 @@ const createApplicationController = (repository: ApplicationRepository) => {
         "INVALID_CURSOR",
         "Use a valid application cursor",
       );
-    response.json(
-      await repository.list(
-        identity(response),
-        organizationId(request),
-        cursor.data.after,
-      ),
-    );
+    const result = await repository.list({
+      identity: identity(response),
+      organizationId: organizationId(request),
+      after: cursor.data.after,
+    });
+    response.json(result);
   };
   const create = async (request: Request, response: Response) => {
     const input = applicationSchema.safeParse(request.body);
@@ -65,24 +61,21 @@ const createApplicationController = (repository: ApplicationRepository) => {
         "INVALID_APPLICATION",
         "Provide valid loan details and a UUID Idempotency-Key",
       );
-    response
-      .status(201)
-      .json(
-        await repository.create(
-          identity(response),
-          organizationId(request),
-          input.data,
-          key.data,
-        ),
-      );
+    const application = await repository.create({
+      identity: identity(response),
+      organizationId: organizationId(request),
+      input: input.data,
+      requestKey: key.data,
+    });
+    response.status(201).json(application);
   };
   const find = async (request: Request, response: Response) => {
     const id = z.string().uuid().parse(request.params.applicationId);
-    const application = await repository.find(
-      identity(response),
-      organizationId(request),
+    const application = await repository.find({
+      identity: identity(response),
+      organizationId: organizationId(request),
       id,
-    );
+    });
     response.json({
       application,
       score: {

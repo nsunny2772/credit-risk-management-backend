@@ -18,7 +18,6 @@ const unavailable: AppDatabase = {
   check: async () => false,
 };
 const organizationId = "4c7bc592-bab3-47c9-bf11-e606b2ca2c81";
-
 describe("underwriting authentication and boundaries", () => {
   it("defaults to underwriting and never exposes legacy demo records", async () => {
     await withServer(
@@ -112,12 +111,12 @@ describe("underwriting authentication and boundaries", () => {
   });
   it("fails closed without database transaction support", async () => {
     await assert.rejects(
-      createTenantService(unavailable).authorized(
-        { subject: "a" },
-        organizationId,
-        ["owner"],
-        async () => undefined,
-      ),
+      createTenantService(unavailable).authorized({
+        identity: { subject: "a" },
+        organizationId: organizationId,
+        allowed: ["owner"],
+        run: async () => undefined,
+      }),
       /unavailable/,
     );
   });

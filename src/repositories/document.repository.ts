@@ -1,29 +1,46 @@
 import { createHash } from "node:crypto";
 
+import { In, IsNull, MoreThan } from "typeorm";
 import { v4 as uuid, v5 as policyId } from "uuid";
 
-import { registerDocumentProcessing } from "@repositories/processing.repository";
+import { DOCUMENT_ERRORS } from "@consts/upload-document.constants";
 import { DocumentStatus, DocumentType } from "@models/document.model";
-import type { DatabaseSession } from "@connection/database";
 import type {
-  DocumentRecord,
   DocumentContext,
   DocumentSelection,
-  InitializeUploadInput,
   ListDocumentsInput,
 } from "@models/document.model";
-import type {
-  OrganizationRole,
-  TenantContext,
-} from "@models/underwriting.model";
+import type { OrganizationRole } from "@models/underwriting.model";
+import { recordAuditEvent } from "@repositories/audit.repository";
+import { registerDocumentProcessing } from "@repositories/processing.repository";
 import type { AppDatabase } from "@repositories/borrower.repository";
+import { ApplicationEntity } from "@src/entities/application.entity";
+import { DocumentEntity } from "@src/entities/document.entity";
+import { PolicyVersionEntity } from "@src/entities/policyVersion.entity";
+import { ProcessingEntity } from "@src/entities/processing.entity";
+import type {
+  FindDocumentInput,
+  ReserveDocumentInput,
+  FindWritableDocumentInput,
+} from "@src/types/repository.types";
 import createTenantService from "@services/tenant.service";
+import { mapDocumentEntity } from "@utils/document-entity";
+import { requireEntityManager } from "@utils/entity-manager";
 import {
   buildPolicyDocumentKey,
   buildApplicationDocumentKey,
 } from "@utils/storage-key";
-import { AppError } from "@utils/app-error";
+import { throwError } from "@utils/throw-error";
 
+const {
+  DOCUMENT_NOT_FOUND,
+  APPLICATION_NOT_FOUND,
+  REQUEST_KEY_CONFLICT,
+  POLICY_VERSION_EXISTS,
+  DOCUMENT_CAPACITY,
+  DOCUMENT_DUPLICATE,
+  FORBIDDEN,
+} = DOCUMENT_ERRORS;
 const readRoles: OrganizationRole[] = [
   "owner",
   "admin",
@@ -31,150 +48,172 @@ const readRoles: OrganizationRole[] = [
   "reviewer",
   "viewer",
 ];
-const columns = `organization_id AS "organizationId",id,kind AS "type",application_id AS "applicationId",document_type AS "documentType",title,policy_key AS "policyKey",policy_version AS "policyVersion",product_code AS "productCode",file_name AS "fileName",media_type AS "mediaType",byte_size AS "byteSize",sha256,object_key AS "objectKey",storage_namespace AS "storageNamespace",status,created_by AS "createdBy",created_at AS "createdAt",stored_at AS "storedAt",coalesce((SELECT p.status FROM underwriting.document_processing p WHERE p.organization_id=underwriting.documents.organization_id AND p.document_id=underwriting.documents.id),'not_started') AS "processingStatus"`;
 const createDocumentRepository = (database: AppDatabase) => {
   const tenants = createTenantService(database);
   const writeRoles = (type: DocumentType): OrganizationRole[] =>
     type === DocumentType.POLICY
       ? ["owner", "admin"]
       : ["owner", "admin", "analyst"];
-  const audit = ({
-    db,
-    actor,
-    action,
-    id,
-  }: {
-    db: DatabaseSession;
-    actor: TenantContext;
-    action: string;
-    id: string;
-  }) =>
-    db.query(
-      "INSERT INTO underwriting.audit_events (organization_id,id,actor_subject,action,resource_id,details) VALUES ($1,$2,$3,$4,$5,$6)",
-      [actor.organizationId, uuid(), actor.subject, action, id, "{}"],
-    );
-  const findRow = async ({
-    db,
-    organizationId,
-    id,
-  }: {
-    db: DatabaseSession;
-    organizationId: string;
-    id: string;
-  }) => {
-    const result = await db.query<DocumentRecord>(
-      `SELECT ${columns} FROM underwriting.documents WHERE organization_id=$1 AND id=$2`,
-      [organizationId, id],
-    );
-    if (!result.rows[0])
-      throw new AppError(404, "DOCUMENT_NOT_FOUND", "Document not found");
-    return result.rows[0];
+  const findRow = async ({ db, organizationId, id }: FindDocumentInput) => {
+    const manager = requireEntityManager(db);
+    const document = await manager
+      .getRepository(DocumentEntity)
+      .findOneBy({ organizationId, id });
+    if (!document) {
+      const { code, message } = DOCUMENT_NOT_FOUND;
+      throwError(404, code, message);
+    }
+    const processing = await manager
+      .getRepository(ProcessingEntity)
+      .findOneBy({ organizationId, documentId: id });
+    const result = mapDocumentEntity({
+      document,
+      processingStatus: processing?.status,
+    });
+    return result;
   };
-  const access = ({ identity, organizationId }: DocumentContext) =>
-    tenants.authorized(
-      identity,
-      organizationId,
-      readRoles,
-      async () => undefined,
-    );
-  const list = ({
+  const access = async ({ identity, organizationId }: DocumentContext) => {
+    await tenants.authorized({
+      identity: identity,
+      organizationId: organizationId,
+      allowed: readRoles,
+      run: async () => undefined,
+    });
+  };
+  const list = async ({
     identity,
     organizationId,
     type,
     applicationId,
     after,
-  }: ListDocumentsInput) =>
-    tenants.authorized(identity, organizationId, readRoles, async (db) => {
-      if (type === DocumentType.BORROWER) {
-        const application = await db.query(
-          "SELECT id FROM underwriting.applications WHERE organization_id=$1 AND id=$2",
-          [organizationId, applicationId],
+  }: ListDocumentsInput) => {
+    const result = await tenants.authorized({
+      identity: identity,
+      organizationId: organizationId,
+      allowed: readRoles,
+      run: async (db) => {
+        const manager = requireEntityManager(db);
+        if (type === DocumentType.BORROWER) {
+          const application = await manager
+            .getRepository(ApplicationEntity)
+            .findOneBy({ organizationId, id: applicationId! });
+          if (!application) {
+            const { code, message } = APPLICATION_NOT_FOUND;
+            throwError(404, code, message);
+          }
+        }
+        const rows = await manager.getRepository(DocumentEntity).find({
+          where: {
+            organizationId,
+            type,
+            ...(applicationId ? { applicationId } : {}),
+            ...(after ? { id: MoreThan(after) } : {}),
+          },
+          order: { id: "ASC" },
+          take: 51,
+        });
+        const page = rows.slice(0, 50);
+        const processing = page.length
+          ? await manager.getRepository(ProcessingEntity).findBy({
+              organizationId,
+              documentId: In(page.map((row) => row.id)),
+            })
+          : [];
+        const statuses = new Map(
+          processing.map((row) => [row.documentId, row.status]),
         );
-        if (!application.rows.length)
-          throw new AppError(
-            404,
-            "APPLICATION_NOT_FOUND",
-            "Loan application not found",
-          );
-      }
-      const result = await db.query<DocumentRecord>(
-        `SELECT ${columns} FROM underwriting.documents WHERE organization_id=$1 AND kind=$2 AND ($3::uuid IS NULL OR application_id=$3::uuid) AND ($4::uuid IS NULL OR id>$4::uuid) ORDER BY id LIMIT 51`,
-        [organizationId, type, applicationId ?? null, after ?? null],
-      );
-      const documents = result.rows.slice(0, 50);
-      return {
-        documents,
-        nextCursor: result.rows.length > 50 ? documents.at(-1)!.id : null,
-      };
+        const documents = page.map((document) =>
+          mapDocumentEntity({
+            document,
+            processingStatus: statuses.get(document.id),
+          }),
+        );
+        return {
+          documents,
+          nextCursor: rows.length > 50 ? documents.at(-1)!.id : null,
+        };
+      },
     });
-  const reserve = ({
+    return result;
+  };
+  const reserve = async ({
     identity,
     organizationId,
     input,
     key,
     namespace,
-  }: InitializeUploadInput & { namespace: string }) =>
-    tenants.authorized(
-      identity,
-      organizationId,
-      writeRoles(input.type),
-      async (db, actor) => {
+  }: ReserveDocumentInput) => {
+    const result = await tenants.authorized({
+      identity: identity,
+      organizationId: organizationId,
+      allowed: writeRoles(input.type),
+      run: async (db, actor) => {
         await db.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
           organizationId + ":documents",
         ]);
+        const manager = requireEntityManager(db);
+        const documents = manager.getRepository(DocumentEntity);
         const hash = createHash("sha256")
           .update(JSON.stringify(input))
           .digest("hex");
-        const replay = await db.query<DocumentRecord & { requestHash: string }>(
-          `SELECT ${columns},request_hash AS "requestHash" FROM underwriting.documents WHERE organization_id=$1 AND created_by=$2 AND request_key=$3`,
-          [organizationId, identity.subject, key],
-        );
-        if (replay.rows[0]) {
-          if (replay.rows[0].requestHash !== hash)
-            throw new AppError(
-              409,
-              "REQUEST_KEY_CONFLICT",
-              "This request key was used for different document details",
-            );
-          return replay.rows[0];
+        const replay = await documents.findOneBy({
+          organizationId,
+          createdBy: identity.subject,
+          requestKey: key,
+        });
+        if (replay) {
+          if (replay.requestHash !== hash) {
+            const { code, message } = REQUEST_KEY_CONFLICT;
+            throwError(409, code, message);
+          }
+          const existing = await findRow({ db, organizationId, id: replay.id });
+          return existing;
         }
         if (input.type === DocumentType.BORROWER) {
-          const application = await db.query(
-            "SELECT id FROM underwriting.applications WHERE organization_id=$1 AND id=$2",
-            [organizationId, input.applicationId],
-          );
-          if (!application.rows.length)
-            throw new AppError(
-              404,
-              "APPLICATION_NOT_FOUND",
-              "Loan application not found",
-            );
+          const application = await manager
+            .getRepository(ApplicationEntity)
+            .findOneBy({ organizationId, id: input.applicationId });
+          if (!application) {
+            const { code, message } = APPLICATION_NOT_FOUND;
+            throwError(404, code, message);
+          }
         }
         if (input.type === DocumentType.POLICY) {
-          const versions = await db.query(
-            "SELECT id FROM underwriting.policy_versions WHERE organization_id=$1 AND policy_key=$2 AND version=$3 UNION ALL SELECT id FROM underwriting.documents WHERE organization_id=$1 AND policy_key=$2 AND policy_version=$3",
-            [organizationId, input.policyKey, input.policyVersion],
-          );
-          if (versions.rows.length)
-            throw new AppError(
-              409,
-              "POLICY_VERSION_EXISTS",
-              "This policy version already has an original or pending upload",
-            );
+          const version = await manager
+            .getRepository(PolicyVersionEntity)
+            .findOneBy({
+              organizationId,
+              policyKey: input.policyKey,
+              version: input.policyVersion,
+            });
+          const original = await documents.findOneBy({
+            organizationId,
+            policyKey: input.policyKey,
+            policyVersion: input.policyVersion,
+          });
+          if (version || original) {
+            const { code, message } = POLICY_VERSION_EXISTS;
+            throwError(409, code, message);
+          }
         }
-        const usage = await db.query<{ count: string; bytes: string }>(
-          "SELECT count(*)::text AS count,coalesce(sum(byte_size),0)::text AS bytes FROM underwriting.documents WHERE organization_id=$1",
-          [organizationId],
-        );
+        const usage = await documents
+          .createQueryBuilder("document")
+          .select("count(*)", "count")
+          .addSelect("coalesce(sum(document.byteSize),0)", "bytes")
+          .where("document.organizationId = :organizationId", {
+            organizationId,
+          })
+          .getRawOne<{
+            count: string;
+            bytes: string;
+          }>();
         if (
-          Number(usage.rows[0]!.count) >= 500 ||
-          Number(usage.rows[0]!.bytes) + input.byteSize > 1024 * 1024 * 1024
-        )
-          throw new AppError(
-            409,
-            "DOCUMENT_CAPACITY",
-            "Organization document capacity reached",
-          );
+          Number(usage?.count ?? 0) >= 500 ||
+          Number(usage?.bytes ?? 0) + input.byteSize > 1024 * 1024 * 1024
+        ) {
+          const { code, message } = DOCUMENT_CAPACITY;
+          throwError(409, code, message);
+        }
         const applicationId =
           input.type === DocumentType.BORROWER ? input.applicationId : null;
         const policyKey =
@@ -183,25 +222,20 @@ const createDocumentRepository = (database: AppDatabase) => {
           input.type === DocumentType.POLICY ? input.policyVersion : null;
         const productCode =
           input.type === DocumentType.POLICY ? input.productCode : null;
-        const duplicate = await db.query(
-          "SELECT id FROM underwriting.documents WHERE organization_id=$1 AND kind=$2 AND application_id IS NOT DISTINCT FROM $3::uuid AND document_type=$4 AND policy_key IS NOT DISTINCT FROM $5::text AND policy_version IS NOT DISTINCT FROM $6::text AND product_code IS NOT DISTINCT FROM $7::text AND sha256=$8",
-          [
-            organizationId,
-            input.type,
-            applicationId,
-            input.documentType,
-            policyKey,
-            policyVersion,
-            productCode,
-            input.sha256,
-          ],
-        );
-        if (duplicate.rows.length)
-          throw new AppError(
-            409,
-            "DOCUMENT_DUPLICATE",
-            "This document is already attached in this policy version or loan application",
-          );
+        const duplicate = await documents.findOneBy({
+          organizationId,
+          type: input.type,
+          applicationId: applicationId ?? IsNull(),
+          documentType: input.documentType,
+          policyKey: policyKey ?? IsNull(),
+          policyVersion: policyVersion ?? IsNull(),
+          productCode: productCode ?? IsNull(),
+          sha256: input.sha256,
+        });
+        if (duplicate) {
+          const { code, message } = DOCUMENT_DUPLICATE;
+          throwError(409, code, message);
+        }
         const id = uuid();
         const objectKey =
           input.type === DocumentType.POLICY
@@ -215,114 +249,124 @@ const createDocumentRepository = (database: AppDatabase) => {
                 applicationId: input.applicationId,
                 documentId: id,
               });
-        const result = await db.query<DocumentRecord>(
-          `INSERT INTO underwriting.documents (organization_id,id,kind,application_id,document_type,title,policy_key,policy_version,product_code,file_name,media_type,byte_size,sha256,object_key,storage_namespace,created_by,request_key,request_hash) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) RETURNING ${columns}`,
-          [
-            organizationId,
-            id,
-            input.type,
-            applicationId,
-            input.documentType,
-            input.title,
-            policyKey,
-            policyVersion,
-            productCode,
-            input.fileName,
-            input.mediaType,
-            input.byteSize,
-            input.sha256,
-            objectKey,
-            namespace,
-            identity.subject,
-            key,
-            hash,
-          ],
-        );
-        await audit({ db, actor, action: "document_upload_reserved", id });
-        return result.rows[0]!;
+        await documents.insert({
+          organizationId,
+          id,
+          type: input.type,
+          applicationId,
+          documentType: input.documentType,
+          title: input.title,
+          policyKey,
+          policyVersion,
+          productCode,
+          fileName: input.fileName,
+          mediaType: input.mediaType,
+          byteSize: input.byteSize,
+          sha256: input.sha256,
+          objectKey,
+          storageNamespace: namespace,
+          createdBy: identity.subject,
+          requestKey: key,
+          requestHash: hash,
+        });
+        await recordAuditEvent({
+          db,
+          actor,
+          action: "document_upload_reserved",
+          resourceId: id,
+        });
+        const document = await findRow({ db, organizationId, id });
+        return document;
       },
-    );
-  const find = ({
+    });
+    return result;
+  };
+  const find = async ({
     identity,
     organizationId,
     id,
     write = false,
-  }: DocumentSelection & { write?: boolean }) =>
-    tenants.authorized(
-      identity,
-      organizationId,
-      readRoles,
-      async (db, actor) => {
+  }: FindWritableDocumentInput) => {
+    const result = await tenants.authorized({
+      identity: identity,
+      organizationId: organizationId,
+      allowed: readRoles,
+      run: async (db, actor) => {
         const document = await findRow({ db, organizationId, id });
-        if (write && !writeRoles(document.type).includes(actor.role))
-          throw new AppError(
-            403,
-            "FORBIDDEN",
-            "You cannot upload this document",
-          );
+        if (write && !writeRoles(document.type).includes(actor.role)) {
+          const { code, message } = FORBIDDEN;
+          throwError(403, code, message);
+        }
         return document;
       },
-    );
-  const complete = ({ identity, organizationId, id }: DocumentSelection) =>
-    tenants.authorized(
-      identity,
-      organizationId,
-      readRoles,
-      async (db, actor) => {
+    });
+    return result;
+  };
+  const complete = async ({
+    identity,
+    organizationId,
+    id,
+  }: DocumentSelection) => {
+    const result = await tenants.authorized({
+      identity: identity,
+      organizationId: organizationId,
+      allowed: readRoles,
+      run: async (db, actor) => {
         await db.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
           organizationId + ":document:" + id,
         ]);
         const document = await findRow({ db, organizationId, id });
-        if (!writeRoles(document.type).includes(actor.role))
-          throw new AppError(
-            403,
-            "FORBIDDEN",
-            "You cannot upload this document",
-          );
+        if (!writeRoles(document.type).includes(actor.role)) {
+          const { code, message } = FORBIDDEN;
+          throwError(403, code, message);
+        }
         if (document.status === DocumentStatus.STORED) {
           await registerDocumentProcessing({ db, document });
           return document;
         }
-        const result = await db.query<DocumentRecord>(
-          `UPDATE underwriting.documents SET status='stored',stored_at=now() WHERE organization_id=$1 AND id=$2 AND status='awaiting_upload' RETURNING ${columns}`,
-          [organizationId, id],
-        );
+        const manager = requireEntityManager(db);
+        await manager
+          .getRepository(DocumentEntity)
+          .update(
+            { organizationId, id, status: DocumentStatus.UPLOAD_PENDING },
+            { status: DocumentStatus.STORED, storedAt: new Date() },
+          );
         if (document.type === DocumentType.POLICY) {
-          const version = await db.query<{
-            id: string;
-            original_sha256: string;
-            original_object_key: string;
-          }>(
-            "SELECT id,original_sha256,original_object_key FROM underwriting.policy_versions WHERE organization_id=$1 AND policy_key=$2 AND version=$3",
-            [organizationId, document.policyKey, document.policyVersion],
-          );
-          if (version.rows.length)
-            throw new AppError(
-              409,
-              "POLICY_VERSION_EXISTS",
-              "This policy version already has an original",
-            );
-          await db.query(
-            "INSERT INTO underwriting.policy_versions (organization_id,id,policy_key,version,product_code,title,original_object_key,original_sha256,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
-            [
-              organizationId,
-              id,
-              document.policyKey,
-              document.policyVersion,
-              document.productCode,
-              document.title,
-              document.objectKey,
-              document.sha256,
-              actor.subject,
-            ],
-          );
+          const versions = manager.getRepository(PolicyVersionEntity);
+          const existing = await versions.findOneBy({
+            organizationId,
+            policyKey: document.policyKey!,
+            version: document.policyVersion!,
+          });
+          if (existing) {
+            const { code, message } = POLICY_VERSION_EXISTS;
+            throwError(409, code, message);
+          }
+          await versions.insert({
+            organizationId,
+            id,
+            policyKey: document.policyKey!,
+            version: document.policyVersion!,
+            productCode: document.productCode!,
+            title: document.title,
+            originalObjectKey: document.objectKey,
+            originalSha256: document.sha256,
+            createdBy: actor.subject,
+          });
         }
-        await registerDocumentProcessing({ db, document: result.rows[0]! });
-        await audit({ db, actor, action: "document_original_stored", id });
-        return result.rows[0]!;
+        const stored = await findRow({ db, organizationId, id });
+        await registerDocumentProcessing({ db, document: stored });
+        await recordAuditEvent({
+          db,
+          actor,
+          action: "document_original_stored",
+          resourceId: id,
+        });
+        return stored;
       },
-    );
+    });
+    return result;
+  };
   return { access, list, reserve, find, complete };
 };
-export type DocumentRepository = ReturnType<typeof createDocumentRepository>;
 export default createDocumentRepository;
