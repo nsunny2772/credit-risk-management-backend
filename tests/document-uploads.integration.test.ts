@@ -99,7 +99,7 @@ const url = process.env.UNDERWRITING_TEST_DATABASE_URL;
         await withServer(app, async (base) => {
           const path = `${base}/organizations/${a.id}/documents`;
           const metadata = {
-            kind: "policy",
+            type: "policy",
             documentType: "policy",
             title: "Synthetic policy",
             policyKey: "SME",
@@ -188,9 +188,9 @@ const url = process.env.UNDERWRITING_TEST_DATABASE_URL;
               400,
             );
           }
-          response = await fetch(path + "?kind=policy");
+          response = await fetch(path + "?type=policy");
           assert.equal(response.status, 200);
-          assert.equal((await response.json()).documents.length, 1);
+          assert.equal((await response.json()).attachments.length, 1);
           assert.equal(
             (
               await fetch(path, {
@@ -214,7 +214,7 @@ const url = process.env.UNDERWRITING_TEST_DATABASE_URL;
           assert.equal(response.status, 404);
           assert.equal(downloads, 1);
           response = await fetch(
-            `${base}/organizations/${b.id}/documents?kind=policy`,
+            `${base}/organizations/${b.id}/documents?type=policy`,
           );
           assert.equal(response.status, 403);
           response = await fetch(path, {

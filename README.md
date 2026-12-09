@@ -1,6 +1,6 @@
 # Agentic Credit Risk Workbench — Backend
 
-Multi-tenant pre-loan eligibility and credit-risk assessment for financial institutions. The primary business scope is [the revised product brief](docs/product-brief.md). The earlier post-loan monitoring implementation is preserved as an explicit legacy demo, not the new underwriting workflow.
+Multi-tenant pre-loan eligibility and credit-risk assessment for financial institutions. The primary business scope is the revised pre-loan underwriting brief. The earlier post-loan monitoring implementation is preserved as an explicit legacy demo, not the new underwriting workflow.
 
 ## Implemented foundation
 
@@ -14,7 +14,7 @@ Multi-tenant pre-loan eligibility and credit-risk assessment for financial insti
 
 ## Local development
 
-Use PostgreSQL with the pgvector extension and separate migration-owner/runtime logins. See [local database setup](docs/local-postgres.md). Credentials stay in ignored `.env`.
+Use PostgreSQL with the pgvector extension and separate migration-owner/runtime logins. Credentials stay in ignored `.env`.
 
 ```sh
 npm ci
@@ -43,4 +43,4 @@ This is the tenant/application/retrieval foundation, not the complete expanded p
 
 ## Direct document uploads
 
-Reusable presigned PUT/GET storage, tenant-prefixed key builders and verified completion are implemented for policy PDFs. File bytes travel directly from the browser to private S3. Existing borrower originals remain readable; new borrower uploads are deferred. See [document storage setup and API flow](docs/document-storage.md). No OCR, workers or RAG are introduced by this feature. Live AWS acceptance is pending configuration.
+Reusable presigned PUT/GET storage, tenant-prefixed key builders and verified completion are implemented for policy PDFs. File bytes travel directly from the browser to private S3. Existing borrower originals remain readable; new borrower uploads are deferred. No OCR, workers or RAG are introduced by this feature. Live AWS acceptance is pending configuration.

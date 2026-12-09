@@ -42,14 +42,18 @@ describe("generic S3 presigning with an explicit SDK transport double", () => {
       },
     });
     try {
-      const store = createS3Storage(
-        loadConfig({
+      const store = createS3Storage({
+        config: loadConfig({
           AWS_REGION: "ap-south-1",
           S3_DOCUMENT_BUCKET: "private-fixture",
         }),
         client,
-      );
-      const key = buildPolicyDocumentKey(tenant, document, document);
+      });
+      const key = buildPolicyDocumentKey({
+        tenantId: tenant,
+        policyId: document,
+        versionId: document,
+      });
       const signed = await store.createPresignedUploadUrl({
         key,
         contentType: "application/pdf",
@@ -74,7 +78,12 @@ describe("generic S3 presigning with an explicit SDK transport double", () => {
       assert.equal((await store.getObjectMetadata(key))?.byteSize, 42);
       assert.equal(await store.objectExists(key), true);
       const download = new URL(
-        (await store.createPresignedDownloadUrl(key, 'a " quoted.pdf')).url,
+        (
+          await store.createPresignedDownloadUrl({
+            key,
+            fileName: 'a " quoted.pdf',
+          })
+        ).url,
       );
       assert.equal(download.searchParams.get("X-Amz-Expires"), "60");
       assert.match(
@@ -88,7 +97,7 @@ describe("generic S3 presigning with an explicit SDK transport double", () => {
     }
   });
   it("fails closed without configuration and validates expiration bounds", async () => {
-    const store = createS3Storage(loadConfig({}));
+    const store = createS3Storage({ config: loadConfig({}) });
     assert.equal(store.configured, false);
     await assert.rejects(store.getObjectMetadata("any"), /not configured/);
     assert.throws(
@@ -99,23 +108,39 @@ describe("generic S3 presigning with an explicit SDK transport double", () => {
   it("isolates keys and never incorporates filenames or traversal paths", () => {
     const other = "3c7bc592-bab3-47c9-bf11-e606b2ca2c81";
     assert.notEqual(
-      buildPolicyDocumentKey(tenant, document, document),
-      buildPolicyDocumentKey(other, document, document),
+      buildPolicyDocumentKey({
+        tenantId: tenant,
+        policyId: document,
+        versionId: document,
+      }),
+      buildPolicyDocumentKey({
+        tenantId: other,
+        policyId: document,
+        versionId: document,
+      }),
     );
     assert.match(
-      buildApplicationDocumentKey(tenant, document, document),
+      buildApplicationDocumentKey({
+        tenantId: tenant,
+        applicationId: document,
+        documentId: document,
+      }),
       /\/applications\//,
     );
     assert.match(
-      buildAssessmentReportKey(tenant, document),
+      buildAssessmentReportKey({ tenantId: tenant, assessmentId: document }),
       /\/reports\/.*\/report.pdf$/,
     );
     assert.throws(() =>
-      buildPolicyDocumentKey("../escape", document, document),
+      buildPolicyDocumentKey({
+        tenantId: "../escape",
+        policyId: document,
+        versionId: document,
+      }),
     );
     assert.equal(
       documentSchema.safeParse({
-        kind: "policy",
+        type: "policy",
         documentType: "policy",
         title: "Policy",
         policyKey: "SME",

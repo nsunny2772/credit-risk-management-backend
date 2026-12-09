@@ -15,10 +15,13 @@ import type {
 import { AppError } from "@utils/app-error";
 
 export type DocumentStorage = ObjectStorageService;
-const createS3Storage = (
-  config: Config,
-  suppliedClient?: S3Client,
-): ObjectStorageService => {
+const createS3Storage = ({
+  config,
+  client: suppliedClient,
+}: {
+  config: Config;
+  client?: S3Client;
+}): ObjectStorageService => {
   const configured = Boolean(config.s3Region && config.s3Bucket);
   const namespace = `aws-s3/${config.s3Region}/${config.s3Bucket}`;
   const client =
@@ -115,7 +118,13 @@ const createS3Storage = (
   };
   const objectExists = async (key: string) =>
     Boolean(await getObjectMetadata(key));
-  const createPresignedDownloadUrl = async (key: string, fileName: string) => {
+  const createPresignedDownloadUrl = async ({
+    key,
+    fileName,
+  }: {
+    key: string;
+    fileName: string;
+  }) => {
     const store = requireClient();
     try {
       const url = await getSignedUrl(

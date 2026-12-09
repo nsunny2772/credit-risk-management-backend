@@ -1,20 +1,35 @@
 import type { Request, Response } from "express";
 import { z } from "zod";
 
-import { documentSchema } from "@models/document.model";
+import { documentSchema, DocumentType } from "@models/document.model";
 import type { Identity } from "@models/underwriting.model";
-import type { DocumentUploadService } from "@services/document-upload.service";
+import type { DocumentService } from "@src/types/document.types";
+import type { UploadService } from "@src/types/upload.types";
 import { AppError } from "@utils/app-error";
 
-const createDocumentUploadController = (service: DocumentUploadService) => {
-  const context = (request: Request, response: Response) => ({
+const createDocumentUploadController = ({
+  uploadService,
+  documentService,
+}: {
+  uploadService: UploadService;
+  documentService: DocumentService;
+}) => {
+  const context = ({
+    request,
+    response,
+  }: {
+    request: Request;
+    response: Response;
+  }) => ({
     identity: response.locals.identity as Identity,
     organizationId: String(request.params.organizationId),
     id: String(request.params.documentId),
   });
   const capabilities = async (request: Request, response: Response) => {
-    const { identity, organizationId } = context(request, response);
-    response.json(await service.capabilities(identity, organizationId));
+    const { identity, organizationId } = context({ request, response });
+    response.json(
+      await documentService.getUploadCapabilities({ identity, organizationId }),
+    );
   };
   const reserve = async (request: Request, response: Response) => {
     const input = documentSchema.safeParse(request.body);
@@ -25,26 +40,29 @@ const createDocumentUploadController = (service: DocumentUploadService) => {
         "INVALID_DOCUMENT",
         "Provide valid document metadata and a UUID Idempotency-Key",
       );
-    const { identity, organizationId } = context(request, response);
+    const { identity, organizationId } = context({ request, response });
     response.set("Cache-Control", "private, no-store");
-    response
-      .status(201)
-      .json(
-        await service.reserve(identity, organizationId, input.data, key.data),
-      );
+    response.status(201).json(
+      await uploadService.initializeUpload({
+        identity,
+        organizationId,
+        input: input.data,
+        key: key.data,
+      }),
+    );
   };
   const list = async (request: Request, response: Response) => {
     const input = z
-      .discriminatedUnion("kind", [
+      .discriminatedUnion("type", [
         z
           .object({
-            kind: z.literal("policy"),
+            type: z.literal(DocumentType.POLICY),
             after: z.string().uuid().optional(),
           })
           .strict(),
         z
           .object({
-            kind: z.literal("borrower"),
+            type: z.literal(DocumentType.BORROWER),
             applicationId: z.string().uuid(),
             after: z.string().uuid().optional(),
           })
@@ -57,27 +75,34 @@ const createDocumentUploadController = (service: DocumentUploadService) => {
         "INVALID_DOCUMENT_QUERY",
         "Select policy documents or an application and a valid cursor",
       );
-    const { identity, organizationId } = context(request, response);
+    const { identity, organizationId } = context({ request, response });
     const query = input.data;
     response.json(
-      await service.list(
+      await documentService.listDocuments({
         identity,
         organizationId,
-        query.kind,
-        query.kind === "borrower" ? query.applicationId : undefined,
-        query.after,
-      ),
+        type: query.type,
+        applicationId:
+          query.type === DocumentType.BORROWER
+            ? query.applicationId
+            : undefined,
+        after: query.after,
+      }),
     );
   };
   const complete = async (request: Request, response: Response) => {
-    const { identity, organizationId, id } = context(request, response);
+    const { identity, organizationId, id } = context({ request, response });
     response.set("Cache-Control", "private, no-store");
-    response.json(await service.complete(identity, organizationId, id));
+    response.json(
+      await uploadService.completeUpload({ identity, organizationId, id }),
+    );
   };
   const download = async (request: Request, response: Response) => {
-    const { identity, organizationId, id } = context(request, response);
+    const { identity, organizationId, id } = context({ request, response });
     response.set("Cache-Control", "private, no-store");
-    response.json(await service.download(identity, organizationId, id));
+    response.json(
+      await documentService.getDownloadUrl({ identity, organizationId, id }),
+    );
   };
   return { capabilities, reserve, list, complete, download };
 };

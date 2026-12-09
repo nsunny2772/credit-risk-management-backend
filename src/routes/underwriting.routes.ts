@@ -85,7 +85,7 @@ export const createUnderwritingRoutes = (
   );
   router.use(
     "/organizations/:organizationId/documents",
-    createDocumentUploadRoutes(database, config, storage),
+    createDocumentUploadRoutes({ database, config, storage }),
   );
   return router;
 };

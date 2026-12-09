@@ -5,22 +5,27 @@ import type { Config } from "@config";
 import createDocumentUploadController from "@controllers/document-upload.controller";
 import createDocumentRepository from "@repositories/document.repository";
 import type { AppDatabase } from "@repositories/borrower.repository";
-import createDocumentUploadService from "@services/document-upload.service";
+import createDocumentService from "@services/documentService/document.service";
+import createUploadService from "@services/uploadService/uploadFiles.service";
 import createS3Storage from "@services/s3-storage.service";
 import type { ObjectStorageService } from "@services/object-storage.service";
 import { AppError } from "@utils/app-error";
 
-export const createDocumentUploadRoutes = (
-  database: AppDatabase,
-  config: Config,
-  storage: ObjectStorageService = createS3Storage(config),
-) => {
+export const createDocumentUploadRoutes = ({
+  database,
+  config,
+  storage = createS3Storage({ config }),
+}: {
+  database: AppDatabase;
+  config: Config;
+  storage?: ObjectStorageService;
+}) => {
   const router = Router({ mergeParams: true });
-  const service = createDocumentUploadService(
-    createDocumentRepository(database),
-    storage,
-  );
-  const controller = createDocumentUploadController(service);
+  const repository = createDocumentRepository(database);
+  const controller = createDocumentUploadController({
+    uploadService: createUploadService({ repository, storage }),
+    documentService: createDocumentService({ repository, storage }),
+  });
   router.param("documentId", (_request, _response, next, id: string) => {
     if (!z.string().uuid().safeParse(id).success)
       return next(new AppError(400, "INVALID_ID", "Invalid document ID"));

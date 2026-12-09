@@ -1,5 +1,29 @@
 import { z } from "zod";
 
+import type { Identity } from "@models/underwriting.model";
+
+export enum DocumentType {
+  POLICY = "policy",
+  BORROWER = "borrower",
+}
+
+export enum DocumentStatus {
+  UPLOAD_PENDING = "awaiting_upload",
+  STORED = "stored",
+}
+
+export enum DocumentUploadStatus {
+  UPLOAD_PENDING = "UPLOAD_PENDING",
+  UPLOADED = "UPLOADED",
+}
+
+export enum DocumentMimeType {
+  PDF = "application/pdf",
+  PNG = "image/png",
+  JPEG = "image/jpeg",
+  CSV = "text/csv",
+}
+
 export const maxDocumentBytes = 20 * 1024 * 1024;
 const common = {
   title: z.string().trim().min(1).max(200),
@@ -16,13 +40,13 @@ const common = {
   byteSize: z.number().int().min(1).max(maxDocumentBytes),
   sha256: z.string().regex(/^[a-f0-9]{64}$/),
 };
-export const documentSchema = z.discriminatedUnion("kind", [
+export const documentSchema = z.discriminatedUnion("type", [
   z
     .object({
       ...common,
-      kind: z.literal("policy"),
-      documentType: z.literal("policy"),
-      mediaType: z.literal("application/pdf"),
+      type: z.literal(DocumentType.POLICY),
+      documentType: z.literal(DocumentType.POLICY),
+      mediaType: z.literal(DocumentMimeType.PDF),
       policyKey: z.string().trim().min(1).max(100),
       policyVersion: z.string().trim().min(1).max(100),
       productCode: z.string().trim().min(1).max(100),
@@ -35,7 +59,7 @@ export const documentSchema = z.discriminatedUnion("kind", [
   z
     .object({
       ...common,
-      kind: z.literal("borrower"),
+      type: z.literal(DocumentType.BORROWER),
       applicationId: z.string().uuid(),
       documentType: z.enum([
         "bank_statement",
@@ -50,10 +74,10 @@ export const documentSchema = z.discriminatedUnion("kind", [
         "other",
       ]),
       mediaType: z.enum([
-        "application/pdf",
-        "image/png",
-        "image/jpeg",
-        "text/csv",
+        DocumentMimeType.PDF,
+        DocumentMimeType.PNG,
+        DocumentMimeType.JPEG,
+        DocumentMimeType.CSV,
       ]),
     })
     .strict(),
@@ -62,7 +86,7 @@ export type NewDocument = z.infer<typeof documentSchema>;
 export interface DocumentRecord {
   organizationId: string;
   id: string;
-  kind: "policy" | "borrower";
+  type: DocumentType;
   applicationId: string | null;
   documentType: string;
   title: string;
@@ -75,14 +99,14 @@ export interface DocumentRecord {
   sha256: string;
   objectKey: string;
   storageNamespace: string;
-  status: "awaiting_upload" | "stored";
+  status: DocumentStatus;
   createdAt: string;
   storedAt: string | null;
   createdBy: string;
 }
 export const publicDocument = (row: DocumentRecord) => ({
   id: row.id,
-  kind: row.kind,
+  type: row.type,
   applicationId: row.applicationId,
   documentType: row.documentType,
   title: row.title,
@@ -94,11 +118,28 @@ export const publicDocument = (row: DocumentRecord) => ({
   byteSize: row.byteSize,
   sha256: row.sha256,
   status:
-    row.status === "stored"
-      ? ("UPLOADED" as const)
-      : ("UPLOAD_PENDING" as const),
-  policyVersionId: row.kind === "policy" ? row.id : null,
+    row.status === DocumentStatus.STORED
+      ? DocumentUploadStatus.UPLOADED
+      : DocumentUploadStatus.UPLOAD_PENDING,
+  policyVersionId: row.type === DocumentType.POLICY ? row.id : null,
   createdAt: row.createdAt,
   storedAt: row.storedAt,
   processingStatus: "not_started" as const,
 });
+
+export interface DocumentContext {
+  identity: Identity;
+  organizationId: string;
+}
+export interface DocumentSelection extends DocumentContext {
+  id: string;
+}
+export interface InitializeUploadInput extends DocumentContext {
+  input: NewDocument;
+  key: string;
+}
+export interface ListDocumentsInput extends DocumentContext {
+  type: DocumentType;
+  applicationId?: string;
+  after?: string;
+}

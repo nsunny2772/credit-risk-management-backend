@@ -19,10 +19,10 @@ export interface ObjectStorageService {
     headers: Record<string, string>;
     expiresIn: number;
   }>;
-  createPresignedDownloadUrl: (
-    key: string,
-    fileName: string,
-  ) => Promise<{ url: string; expiresAt: string }>;
+  createPresignedDownloadUrl: (input: {
+    key: string;
+    fileName: string;
+  }) => Promise<{ url: string; expiresAt: string }>;
   getObjectMetadata: (key: string) => Promise<ObjectMetadata | undefined>;
   objectExists: (key: string) => Promise<boolean>;
   deleteObject: (key: string) => Promise<void>;
