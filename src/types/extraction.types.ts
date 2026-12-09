@@ -21,7 +21,10 @@ import type { ProcessPolicyDocumentJob } from "@src/types/job.types";
 import type { ObjectStorageService } from "@src/types/storage.types";
 import type { PolicyExtractionEntity } from "@src/entities/policyExtraction.entity";
 import type { AppDatabase } from "@repositories/borrower.repository";
-import type { ProcessingStatus, JobErrorCategory } from "@consts/job.constants";
+import type {
+  ProcessingStatus,
+  JobErrorCategory,
+} from "@constants/job.constants";
 
 export type NormalizedDocument = z.infer<typeof normalizedDocumentSchema>;
 export type PolicyElement = z.infer<typeof elementSchema>;

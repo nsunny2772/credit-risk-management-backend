@@ -14,7 +14,6 @@
     "build": "tsc -p tsconfig.build.json && tsc-alias -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "db:migrate": "node --import tsx ./node_modules/typeorm/cli.js migration:run -d src/connection/migration-data-source.ts",
-    "demo:prerequisites": "tsx src/prerequisites.ts",
     "worker:dev": "tsx watch src/workerService/main.ts",
     "worker:start": "node dist/workerService/main.js",
     "db:migration:generate": "node --import tsx ./node_modules/typeorm/cli.js migration:generate -d src/connection/migration-data-source.ts",

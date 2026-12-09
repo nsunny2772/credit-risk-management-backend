@@ -1,7 +1,7 @@
 import { v5 as uuid } from "uuid";
 
-import { EXTRACTION_ERRORS } from "@consts/extraction.constants";
-import { ProcessingStatus } from "@consts/job.constants";
+import { EXTRACTION_ERRORS } from "@constants/extraction.constants";
+import { ProcessingStatus } from "@constants/job.constants";
 import { PolicyExtractionEntity } from "@src/entities/policyExtraction.entity";
 import { ProcessingEntity } from "@src/entities/processing.entity";
 import { policyDocumentJobId } from "@src/jobs/policyDocument.job";

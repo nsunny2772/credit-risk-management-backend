@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { In, IsNull, MoreThan } from "typeorm";
 import { v4 as uuid, v5 as policyId } from "uuid";
 
-import { DOCUMENT_ERRORS } from "@consts/upload-document.constants";
+import { DOCUMENT_ERRORS } from "@constants/upload-document.constants";
 import { DocumentStatus, DocumentType } from "@models/document.model";
 import type {
   DocumentContext,

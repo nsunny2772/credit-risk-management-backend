@@ -49,7 +49,7 @@ Reusable presigned PUT/GET storage, tenant-prefixed key builders and verified co
 
 The reusable BullMQ worker runs separately from the API using the same backend package. Use local Redis via `REDIS_URL=redis://127.0.0.1:6379/0`; the default `JOB_QUEUE_PREFIX=credit-risk-underwriting` isolates queue keys. Apply the generated TypeORM baseline and security migrations with the migration owner. Start with `npm run worker:dev`, or build and use `npm run worker:start`. Worker health is served on `WORKER_HEALTH_PORT` (default 3002).
 
-Verified policy upload completion automatically enqueues `PROCESS_POLICY_DOCUMENT`. The worker retrieves trusted metadata and the original S3 bytes, validates integrity and records processing status. In this phase, `PROCESSED` means accessibility/integrity verified—not parsed, OCR-extracted or approved. Jobs carry identifiers only and use deterministic IDs with bounded retries. If Redis enqueue is missed after the database commit, retry completion; an automatic outbox recovery mechanism is not implemented yet. Real S3 acceptance remains pending AWS configuration.
+Verified policy upload completion automatically enqueues `PROCESS_POLICY_DOCUMENT`. The worker verifies trusted original-object metadata and processes the existing S3 policy PDF asynchronously with AWS Textract. Raw and normalized artifacts are retained separately; extraction quality determines `PARSED`, `REVIEW_REQUIRED` or `FAILED`, without approving a policy. Jobs carry identifiers only and use deterministic IDs with bounded retries. If Redis enqueue is missed after the database commit, retry completion; an automatic outbox recovery mechanism is not implemented yet. Real S3 acceptance remains pending AWS configuration.
 
 ## TypeORM database access
 
@@ -64,3 +64,5 @@ The local development database was reset with user approval. Underwriting schema
 Only the generated TypeORM migrations remain active; legacy SQL migration and demo setup files have been removed. This fresh baseline targets new/reset databases; existing hosted databases require a reviewed transition before using it.
 
 Legacy monitoring routes are historical application code; the new migration baseline does not create or seed their tables. Current development uses underwriting mode.
+
+The retired local PaddleOCR runtime and top-level statement demo fixtures have been removed. Current policy extraction uses AWS Textract; `tests/fixtures` remains for unrelated existing test inputs.

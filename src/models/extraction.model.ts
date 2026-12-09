@@ -4,8 +4,8 @@ import {
   PolicyElementType,
   ParserName,
   ExtractionWarningCode,
-} from "@consts/extraction.constants";
-import { ProcessingStatus } from "@consts/job.constants";
+} from "@constants/extraction.constants";
+import { ProcessingStatus } from "@constants/job.constants";
 
 const finite = z.number().finite();
 const confidence = finite.min(0).max(100).nullable();

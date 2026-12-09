@@ -1,4 +1,4 @@
-import { DOCUMENT_ERRORS } from "@consts/upload-document.constants";
+import { DOCUMENT_ERRORS } from "@constants/upload-document.constants";
 import {
   publicDocument,
   DocumentMimeType,
@@ -15,7 +15,7 @@ import { verifyDocumentObject } from "@utils/verify-document-object";
 import {
   MAX_NORMALIZED_BYTES,
   EXTRACTION_ERRORS,
-} from "@consts/extraction.constants";
+} from "@constants/extraction.constants";
 import { normalizedDocumentSchema } from "@models/extraction.model";
 import type {
   InspectExtractionInput,

@@ -5,7 +5,7 @@ import {
   JOB_ERRORS,
   ProcessingStatus,
   JobErrorCategory,
-} from "@consts/job.constants";
+} from "@constants/job.constants";
 import { DocumentStatus, DocumentType } from "@models/document.model";
 import { DocumentEntity } from "@src/entities/document.entity";
 import { PolicyVersionEntity } from "@src/entities/policyVersion.entity";

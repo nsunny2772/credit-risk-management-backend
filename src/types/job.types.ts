@@ -11,7 +11,10 @@ import type { DatabaseSession } from "@connection/database";
 import type { DocumentRecord } from "@models/document.model";
 import type { AppDatabase } from "@repositories/borrower.repository";
 import type { ObjectStorageService } from "@src/types/storage.types";
-import type { ProcessingStatus, JobErrorCategory } from "@consts/job.constants";
+import type {
+  ProcessingStatus,
+  JobErrorCategory,
+} from "@constants/job.constants";
 
 export interface ProcessPolicyDocumentJob {
   tenantId: string;

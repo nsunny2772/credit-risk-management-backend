@@ -147,8 +147,6 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env) => {
     authJwksUrl: (env.NEON_AUTH_JWKS_URL ?? "").trim(),
     authIssuer: (env.NEON_AUTH_ISSUER ?? "").trim(),
     authAudience: (env.NEON_AUTH_AUDIENCE ?? "").trim(),
-    ocrPython: (env.OCR_PYTHON ?? "").trim(),
-    ocrCacheDirectory: (env.OCR_CACHE_DIRECTORY ?? "").trim(),
     evidenceEnabled: settings.EVIDENCE_ENABLED,
     investigationsEnabled: settings.INVESTIGATIONS_ENABLED,
     grokApiKey: (env.XAI_API_KEY ?? "").trim(),

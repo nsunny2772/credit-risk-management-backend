@@ -7,7 +7,7 @@ import {
 import {
   EXTRACTION_ERRORS,
   TEXTRACT_FEATURES,
-} from "@consts/extraction.constants";
+} from "@constants/extraction.constants";
 import type {
   TextractService,
   TextractServiceDependencies,

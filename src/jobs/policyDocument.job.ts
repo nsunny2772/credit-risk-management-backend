@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { JobType } from "@consts/job.constants";
+import { JobType } from "@constants/job.constants";
 import type { ProcessPolicyDocumentJob } from "@src/types/job.types";
 
 export const policyDocumentJobSchema = z
