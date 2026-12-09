@@ -1,76 +1,110 @@
 import {
+  DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
   PutObjectCommand,
   S3Client,
-  type HeadObjectCommandOutput,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 import type { Config } from "@config";
-import type { DocumentRecord } from "@models/document.model";
+import type {
+  ObjectStorageService,
+  UploadObjectInput,
+} from "@services/object-storage.service";
 import { AppError } from "@utils/app-error";
 
-export interface DocumentStorage {
-  configured: boolean;
-  namespace: string;
-  putImmutable: (document: DocumentRecord, body: Buffer) => Promise<void>;
-  download: (
-    document: DocumentRecord,
-  ) => Promise<{ url: string; expiresAt: string }>;
-}
-const createS3Storage = (
-  config: Config,
-  suppliedClient?: S3Client,
-): DocumentStorage => {
+export type DocumentStorage = ObjectStorageService;
+const createS3Storage = ({
+  config,
+  client: suppliedClient,
+}: {
+  config: Config;
+  client?: S3Client;
+}): ObjectStorageService => {
   const configured = Boolean(config.s3Region && config.s3Bucket);
   const namespace = `aws-s3/${config.s3Region}/${config.s3Bucket}`;
   const client =
     suppliedClient ??
     (configured
-      ? new S3Client({
-          region: config.s3Region,
-          requestChecksumCalculation: "WHEN_REQUIRED",
-          responseChecksumValidation: "WHEN_REQUIRED",
-          maxAttempts: 2,
-        })
+      ? new S3Client({ region: config.s3Region, maxAttempts: 2 })
       : undefined);
-  const requireStorage = (document: DocumentRecord) => {
+  const requireClient = () => {
     if (!configured || !client)
       throw new AppError(
         503,
         "STORAGE_NOT_CONFIGURED",
-        "AWS S3 bucket and region are not configured",
-      );
-    if (
-      document.storageNamespace !== namespace ||
-      !document.objectKey.startsWith(
-        `organizations/${document.organizationId}/documents/${document.id}/`,
-      )
-    )
-      throw new AppError(
-        503,
-        "STORAGE_MISMATCH",
-        "The document storage configuration does not match",
+        "Document storage is not configured",
       );
     return client;
   };
-  const matches = (head: HeadObjectCommandOutput, document: DocumentRecord) =>
-    head.ContentLength === document.byteSize &&
-    head.ContentType === document.mediaType &&
-    head.Metadata?.sha256 === document.sha256 &&
-    head.Metadata?.documentid === document.id &&
-    head.Metadata?.organizationid === document.organizationId;
-  const head = async (document: DocumentRecord) => {
-    const store = requireStorage(document);
+  const unavailable = () =>
+    new AppError(
+      503,
+      "STORAGE_UNAVAILABLE",
+      "Document storage is temporarily unavailable",
+    );
+  const createPresignedUploadUrl = async (input: UploadObjectInput) => {
+    const store = requireClient();
+    const headers = {
+      "Content-Type": input.contentType,
+      "If-None-Match": "*",
+      "x-amz-checksum-sha256": Buffer.from(input.sha256, "hex").toString(
+        "base64",
+      ),
+      ...Object.fromEntries(
+        Object.entries(input.metadata).map(([key, value]) => [
+          `x-amz-meta-${key}`,
+          value,
+        ]),
+      ),
+    };
     try {
-      return await store.send(
+      const url = await getSignedUrl(
+        store,
+        new PutObjectCommand({
+          Bucket: config.s3Bucket,
+          Key: input.key,
+          ContentType: input.contentType,
+          ContentLength: input.byteSize,
+          IfNoneMatch: "*",
+          ChecksumSHA256: headers["x-amz-checksum-sha256"],
+          Metadata: input.metadata,
+        }),
+        {
+          expiresIn: config.s3UploadExpirySeconds,
+          signableHeaders: new Set(
+            Object.keys(headers).map((key) => key.toLowerCase()),
+          ),
+          unhoistableHeaders: new Set(
+            Object.keys(headers)
+              .map((key) => key.toLowerCase())
+              .filter((key) => key.startsWith("x-amz-")),
+          ),
+        },
+      );
+      return { url, headers, expiresIn: config.s3UploadExpirySeconds };
+    } catch {
+      throw unavailable();
+    }
+  };
+  const getObjectMetadata = async (key: string) => {
+    const store = requireClient();
+    try {
+      const object = await store.send(
         new HeadObjectCommand({
           Bucket: config.s3Bucket,
-          Key: document.objectKey,
+          Key: key,
+          ChecksumMode: "ENABLED",
         }),
         { abortSignal: AbortSignal.timeout(15000) },
       );
+      return {
+        byteSize: object.ContentLength ?? -1,
+        contentType: object.ContentType ?? "",
+        checksumSha256: object.ChecksumSHA256,
+        metadata: object.Metadata ?? {},
+      };
     } catch (error) {
       if (
         error &&
@@ -79,90 +113,59 @@ const createS3Storage = (
         (error.$metadata as { httpStatusCode?: number }).httpStatusCode === 404
       )
         return undefined;
-      throw error;
+      throw unavailable();
     }
   };
-  const putImmutable: DocumentStorage["putImmutable"] = async (
-    document,
-    body,
-  ) => {
-    const store = requireStorage(document);
+  const objectExists = async (key: string) =>
+    Boolean(await getObjectMetadata(key));
+  const createPresignedDownloadUrl = async ({
+    key,
+    fileName,
+  }: {
+    key: string;
+    fileName: string;
+  }) => {
+    const store = requireClient();
     try {
-      const existing = await head(document);
-      if (existing) {
-        if (!matches(existing, document))
-          throw new Error("Stored object mismatch");
-        return;
-      }
-      try {
-        await store.send(
-          new PutObjectCommand({
-            Bucket: config.s3Bucket,
-            Key: document.objectKey,
-            Body: body,
-            ContentLength: body.length,
-            ContentType: document.mediaType,
-            ContentDisposition: "attachment",
-            CacheControl: "private, no-store",
-            IfNoneMatch: "*",
-            Metadata: {
-              sha256: document.sha256,
-              documentid: document.id,
-              organizationid: document.organizationId,
-            },
-          }),
-          { abortSignal: AbortSignal.timeout(30000) },
-        );
-      } catch (error) {
-        if (!(
-          error &&
-          typeof error === "object" &&
-          "$metadata" in error &&
-          (error.$metadata as { httpStatusCode?: number }).httpStatusCode ===
-            412
-        ))
-          throw error;
-      }
-      const saved = await head(document);
-      if (!saved || !matches(saved, document))
-        throw new Error("Stored object mismatch");
-    } catch {
-      throw new AppError(
-        503,
-        "STORAGE_UNAVAILABLE",
-        "The document could not be stored. Retry the same upload.",
-      );
-    }
-  };
-  const download: DocumentStorage["download"] = async (document) => {
-    const store = requireStorage(document);
-    try {
-      const existing = await head(document);
-      if (!existing || !matches(existing, document))
-        throw new Error("Original unavailable");
-      const name = encodeURIComponent(document.fileName).replace(
-        /['()*]/g,
-        (char) => "%" + char.charCodeAt(0).toString(16).toUpperCase(),
-      );
       const url = await getSignedUrl(
         store,
         new GetObjectCommand({
           Bucket: config.s3Bucket,
-          Key: document.objectKey,
-          ResponseContentDisposition: `attachment; filename="document"; filename*=UTF-8''${name}`,
+          Key: key,
+          ResponseContentDisposition: `attachment; filename="document"; filename*=UTF-8''${encodeURIComponent(fileName).replace(/['()*]/g, (char) => `%${char.charCodeAt(0).toString(16)}`)}`,
           ResponseCacheControl: "private, no-store",
         }),
-        { expiresIn: 60 },
+        { expiresIn: config.s3DownloadExpirySeconds },
       );
-      return { url, expiresAt: new Date(Date.now() + 60000).toISOString() };
+      return {
+        url,
+        expiresAt: new Date(
+          Date.now() + config.s3DownloadExpirySeconds * 1000,
+        ).toISOString(),
+      };
     } catch {
-      throw new AppError(
-        503,
-        "STORAGE_UNAVAILABLE",
-        "The original document is unavailable",
-      );
+      throw unavailable();
     }
   };
-  return { configured, namespace, putImmutable, download };
+  const deleteObject = async (key: string) => {
+    const store = requireClient();
+    try {
+      await store.send(
+        new DeleteObjectCommand({ Bucket: config.s3Bucket, Key: key }),
+        { abortSignal: AbortSignal.timeout(15000) },
+      );
+    } catch {
+      throw unavailable();
+    }
+  };
+  return {
+    configured,
+    namespace,
+    createPresignedUploadUrl,
+    createPresignedDownloadUrl,
+    getObjectMetadata,
+    objectExists,
+    deleteObject,
+  };
 };
 export default createS3Storage;

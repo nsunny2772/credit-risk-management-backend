@@ -1,16 +1,26 @@
 import { createHash } from "node:crypto";
 
-import { v4 as uuid } from "uuid";
+import { v4 as uuid, v5 as policyId } from "uuid";
 
+import { DocumentStatus, DocumentType } from "@models/document.model";
 import type { DatabaseSession } from "@connection/database";
-import type { DocumentRecord, NewDocument } from "@models/document.model";
 import type {
-  Identity,
+  DocumentRecord,
+  DocumentContext,
+  DocumentSelection,
+  InitializeUploadInput,
+  ListDocumentsInput,
+} from "@models/document.model";
+import type {
   OrganizationRole,
   TenantContext,
 } from "@models/underwriting.model";
 import type { AppDatabase } from "@repositories/borrower.repository";
 import createTenantService from "@services/tenant.service";
+import {
+  buildPolicyDocumentKey,
+  buildApplicationDocumentKey,
+} from "@utils/storage-key";
 import { AppError } from "@utils/app-error";
 
 const readRoles: OrganizationRole[] = [
@@ -20,26 +30,37 @@ const readRoles: OrganizationRole[] = [
   "reviewer",
   "viewer",
 ];
-const columns = `organization_id AS "organizationId",id,kind,application_id AS "applicationId",document_type AS "documentType",title,policy_key AS "policyKey",policy_version AS "policyVersion",product_code AS "productCode",file_name AS "fileName",media_type AS "mediaType",byte_size AS "byteSize",sha256,object_key AS "objectKey",storage_namespace AS "storageNamespace",status,created_by AS "createdBy",created_at AS "createdAt",stored_at AS "storedAt"`;
+const columns = `organization_id AS "organizationId",id,kind AS "type",application_id AS "applicationId",document_type AS "documentType",title,policy_key AS "policyKey",policy_version AS "policyVersion",product_code AS "productCode",file_name AS "fileName",media_type AS "mediaType",byte_size AS "byteSize",sha256,object_key AS "objectKey",storage_namespace AS "storageNamespace",status,created_by AS "createdBy",created_at AS "createdAt",stored_at AS "storedAt"`;
 const createDocumentRepository = (database: AppDatabase) => {
   const tenants = createTenantService(database);
-  const writeRoles = (kind: string): OrganizationRole[] =>
-    kind === "policy" ? ["owner", "admin"] : ["owner", "admin", "analyst"];
-  const audit = (
-    db: DatabaseSession,
-    actor: TenantContext,
-    action: string,
-    id: string,
-  ) =>
+  const writeRoles = (type: DocumentType): OrganizationRole[] =>
+    type === DocumentType.POLICY
+      ? ["owner", "admin"]
+      : ["owner", "admin", "analyst"];
+  const audit = ({
+    db,
+    actor,
+    action,
+    id,
+  }: {
+    db: DatabaseSession;
+    actor: TenantContext;
+    action: string;
+    id: string;
+  }) =>
     db.query(
       "INSERT INTO underwriting.audit_events (organization_id,id,actor_subject,action,resource_id,details) VALUES ($1,$2,$3,$4,$5,$6)",
       [actor.organizationId, uuid(), actor.subject, action, id, "{}"],
     );
-  const findRow = async (
-    db: DatabaseSession,
-    organizationId: string,
-    id: string,
-  ) => {
+  const findRow = async ({
+    db,
+    organizationId,
+    id,
+  }: {
+    db: DatabaseSession;
+    organizationId: string;
+    id: string;
+  }) => {
     const result = await db.query<DocumentRecord>(
       `SELECT ${columns} FROM underwriting.documents WHERE organization_id=$1 AND id=$2`,
       [organizationId, id],
@@ -48,22 +69,22 @@ const createDocumentRepository = (database: AppDatabase) => {
       throw new AppError(404, "DOCUMENT_NOT_FOUND", "Document not found");
     return result.rows[0];
   };
-  const access = (identity: Identity, organizationId: string) =>
+  const access = ({ identity, organizationId }: DocumentContext) =>
     tenants.authorized(
       identity,
       organizationId,
       readRoles,
       async () => undefined,
     );
-  const list = (
-    identity: Identity,
-    organizationId: string,
-    kind: string,
-    applicationId?: string,
-    after?: string,
-  ) =>
+  const list = ({
+    identity,
+    organizationId,
+    type,
+    applicationId,
+    after,
+  }: ListDocumentsInput) =>
     tenants.authorized(identity, organizationId, readRoles, async (db) => {
-      if (kind === "borrower") {
+      if (type === DocumentType.BORROWER) {
         const application = await db.query(
           "SELECT id FROM underwriting.applications WHERE organization_id=$1 AND id=$2",
           [organizationId, applicationId],
@@ -77,7 +98,7 @@ const createDocumentRepository = (database: AppDatabase) => {
       }
       const result = await db.query<DocumentRecord>(
         `SELECT ${columns} FROM underwriting.documents WHERE organization_id=$1 AND kind=$2 AND ($3::uuid IS NULL OR application_id=$3::uuid) AND ($4::uuid IS NULL OR id>$4::uuid) ORDER BY id LIMIT 51`,
-        [organizationId, kind, applicationId ?? null, after ?? null],
+        [organizationId, type, applicationId ?? null, after ?? null],
       );
       const documents = result.rows.slice(0, 50);
       return {
@@ -85,17 +106,17 @@ const createDocumentRepository = (database: AppDatabase) => {
         nextCursor: result.rows.length > 50 ? documents.at(-1)!.id : null,
       };
     });
-  const reserve = (
-    identity: Identity,
-    organizationId: string,
-    input: NewDocument,
-    key: string,
-    namespace: string,
-  ) =>
+  const reserve = ({
+    identity,
+    organizationId,
+    input,
+    key,
+    namespace,
+  }: InitializeUploadInput & { namespace: string }) =>
     tenants.authorized(
       identity,
       organizationId,
-      writeRoles(input.kind),
+      writeRoles(input.type),
       async (db, actor) => {
         await db.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
           organizationId + ":documents",
@@ -116,7 +137,7 @@ const createDocumentRepository = (database: AppDatabase) => {
             );
           return replay.rows[0];
         }
-        if (input.kind === "borrower") {
+        if (input.type === DocumentType.BORROWER) {
           const application = await db.query(
             "SELECT id FROM underwriting.applications WHERE organization_id=$1 AND id=$2",
             [organizationId, input.applicationId],
@@ -126,6 +147,18 @@ const createDocumentRepository = (database: AppDatabase) => {
               404,
               "APPLICATION_NOT_FOUND",
               "Loan application not found",
+            );
+        }
+        if (input.type === DocumentType.POLICY) {
+          const versions = await db.query(
+            "SELECT id FROM underwriting.policy_versions WHERE organization_id=$1 AND policy_key=$2 AND version=$3 UNION ALL SELECT id FROM underwriting.documents WHERE organization_id=$1 AND policy_key=$2 AND policy_version=$3",
+            [organizationId, input.policyKey, input.policyVersion],
+          );
+          if (versions.rows.length)
+            throw new AppError(
+              409,
+              "POLICY_VERSION_EXISTS",
+              "This policy version already has an original or pending upload",
             );
         }
         const usage = await db.query<{ count: string; bytes: string }>(
@@ -142,16 +175,18 @@ const createDocumentRepository = (database: AppDatabase) => {
             "Organization document capacity reached",
           );
         const applicationId =
-          input.kind === "borrower" ? input.applicationId : null;
-        const policyKey = input.kind === "policy" ? input.policyKey : null;
+          input.type === DocumentType.BORROWER ? input.applicationId : null;
+        const policyKey =
+          input.type === DocumentType.POLICY ? input.policyKey : null;
         const policyVersion =
-          input.kind === "policy" ? input.policyVersion : null;
-        const productCode = input.kind === "policy" ? input.productCode : null;
+          input.type === DocumentType.POLICY ? input.policyVersion : null;
+        const productCode =
+          input.type === DocumentType.POLICY ? input.productCode : null;
         const duplicate = await db.query(
           "SELECT id FROM underwriting.documents WHERE organization_id=$1 AND kind=$2 AND application_id IS NOT DISTINCT FROM $3::uuid AND document_type=$4 AND policy_key IS NOT DISTINCT FROM $5::text AND policy_version IS NOT DISTINCT FROM $6::text AND product_code IS NOT DISTINCT FROM $7::text AND sha256=$8",
           [
             organizationId,
-            input.kind,
+            input.type,
             applicationId,
             input.documentType,
             policyKey,
@@ -167,13 +202,24 @@ const createDocumentRepository = (database: AppDatabase) => {
             "This document is already attached in this policy version or loan application",
           );
         const id = uuid();
-        const objectKey = `organizations/${organizationId}/documents/${id}/${input.sha256}`;
+        const objectKey =
+          input.type === DocumentType.POLICY
+            ? buildPolicyDocumentKey({
+                tenantId: organizationId,
+                policyId: policyId(input.policyKey, organizationId),
+                versionId: id,
+              })
+            : buildApplicationDocumentKey({
+                tenantId: organizationId,
+                applicationId: input.applicationId,
+                documentId: id,
+              });
         const result = await db.query<DocumentRecord>(
           `INSERT INTO underwriting.documents (organization_id,id,kind,application_id,document_type,title,policy_key,policy_version,product_code,file_name,media_type,byte_size,sha256,object_key,storage_namespace,created_by,request_key,request_hash) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) RETURNING ${columns}`,
           [
             organizationId,
             id,
-            input.kind,
+            input.type,
             applicationId,
             input.documentType,
             input.title,
@@ -191,23 +237,23 @@ const createDocumentRepository = (database: AppDatabase) => {
             hash,
           ],
         );
-        await audit(db, actor, "document_upload_reserved", id);
+        await audit({ db, actor, action: "document_upload_reserved", id });
         return result.rows[0]!;
       },
     );
-  const find = (
-    identity: Identity,
-    organizationId: string,
-    id: string,
+  const find = ({
+    identity,
+    organizationId,
+    id,
     write = false,
-  ) =>
+  }: DocumentSelection & { write?: boolean }) =>
     tenants.authorized(
       identity,
       organizationId,
       readRoles,
       async (db, actor) => {
-        const document = await findRow(db, organizationId, id);
-        if (write && !writeRoles(document.kind).includes(actor.role))
+        const document = await findRow({ db, organizationId, id });
+        if (write && !writeRoles(document.type).includes(actor.role))
           throw new AppError(
             403,
             "FORBIDDEN",
@@ -216,7 +262,7 @@ const createDocumentRepository = (database: AppDatabase) => {
         return document;
       },
     );
-  const complete = (identity: Identity, organizationId: string, id: string) =>
+  const complete = ({ identity, organizationId, id }: DocumentSelection) =>
     tenants.authorized(
       identity,
       organizationId,
@@ -225,19 +271,49 @@ const createDocumentRepository = (database: AppDatabase) => {
         await db.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
           organizationId + ":document:" + id,
         ]);
-        const document = await findRow(db, organizationId, id);
-        if (!writeRoles(document.kind).includes(actor.role))
+        const document = await findRow({ db, organizationId, id });
+        if (!writeRoles(document.type).includes(actor.role))
           throw new AppError(
             403,
             "FORBIDDEN",
             "You cannot upload this document",
           );
-        if (document.status === "stored") return document;
+        if (document.status === DocumentStatus.STORED) return document;
         const result = await db.query<DocumentRecord>(
           `UPDATE underwriting.documents SET status='stored',stored_at=now() WHERE organization_id=$1 AND id=$2 AND status='awaiting_upload' RETURNING ${columns}`,
           [organizationId, id],
         );
-        await audit(db, actor, "document_original_stored", id);
+        if (document.type === DocumentType.POLICY) {
+          const version = await db.query<{
+            id: string;
+            original_sha256: string;
+            original_object_key: string;
+          }>(
+            "SELECT id,original_sha256,original_object_key FROM underwriting.policy_versions WHERE organization_id=$1 AND policy_key=$2 AND version=$3",
+            [organizationId, document.policyKey, document.policyVersion],
+          );
+          if (version.rows.length)
+            throw new AppError(
+              409,
+              "POLICY_VERSION_EXISTS",
+              "This policy version already has an original",
+            );
+          await db.query(
+            "INSERT INTO underwriting.policy_versions (organization_id,id,policy_key,version,product_code,title,original_object_key,original_sha256,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
+            [
+              organizationId,
+              id,
+              document.policyKey,
+              document.policyVersion,
+              document.productCode,
+              document.title,
+              document.objectKey,
+              document.sha256,
+              actor.subject,
+            ],
+          );
+        }
+        await audit({ db, actor, action: "document_original_stored", id });
         return result.rows[0]!;
       },
     );

@@ -32,7 +32,7 @@ try {
     );
   }
   await client.query(
-    "GRANT INSERT ON underwriting.organizations,underwriting.memberships,underwriting.applications,underwriting.audit_events,underwriting.documents TO underwriting_ci_runtime",
+    "GRANT INSERT ON underwriting.organizations,underwriting.memberships,underwriting.applications,underwriting.audit_events,underwriting.documents,underwriting.policy_versions TO underwriting_ci_runtime",
   );
   await client.query(
     "GRANT INSERT ON ALL TABLES IN SCHEMA underwriting TO underwriting_ci_fixture",
