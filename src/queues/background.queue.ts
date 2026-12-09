@@ -1,6 +1,6 @@
 import { Queue } from "bullmq";
 
-import { JobType, JOB_ERRORS } from "@consts/job.constants";
+import { JobType, JOB_ERRORS } from "@constants/job.constants";
 import {
   policyDocumentJobId,
   policyDocumentJobSchema,

@@ -8,8 +8,8 @@ import {
   ExtractionWarningCode,
   MAX_WARNINGS,
   EXTRACTION_ERRORS,
-} from "@consts/extraction.constants";
-import { ProcessingStatus } from "@consts/job.constants";
+} from "@constants/extraction.constants";
+import { ProcessingStatus } from "@constants/job.constants";
 import type {
   NormalizeTextractInput,
   NormalizeTextractResult,

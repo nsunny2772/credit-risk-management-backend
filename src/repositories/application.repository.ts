@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { MoreThan } from "typeorm";
 import { v4 as uuid } from "uuid";
 
-import { APPLICATION_ERRORS } from "@consts/application.constants";
+import { APPLICATION_ERRORS } from "@constants/application.constants";
 import type { Identity, OrganizationRole } from "@models/underwriting.model";
 import { recordAuditEvent } from "@repositories/audit.repository";
 import type { AppDatabase } from "@repositories/borrower.repository";

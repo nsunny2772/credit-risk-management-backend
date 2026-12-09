@@ -1,6 +1,6 @@
 import { Worker, UnrecoverableError, DelayedError } from "bullmq";
 
-import { JobType, JobErrorCategory } from "@consts/job.constants";
+import { JobType, JobErrorCategory } from "@constants/job.constants";
 import {
   policyDocumentJobSchema,
   policyDocumentJobId,

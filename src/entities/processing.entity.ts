@@ -10,7 +10,10 @@ import {
 import { DocumentEntity } from "@src/entities/document.entity";
 import { PolicyVersionEntity } from "@src/entities/policyVersion.entity";
 
-import type { ProcessingStatus, JobErrorCategory } from "@consts/job.constants";
+import type {
+  ProcessingStatus,
+  JobErrorCategory,
+} from "@constants/job.constants";
 
 @Entity({
   name: "document_processing",

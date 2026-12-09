@@ -1,6 +1,6 @@
 import { UnrecoverableError } from "bullmq";
 
-import { JobErrorCategory } from "@consts/job.constants";
+import { JobErrorCategory } from "@constants/job.constants";
 import {
   policyDocumentJobSchema,
   policyDocumentJobId,

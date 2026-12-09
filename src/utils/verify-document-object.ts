@@ -1,4 +1,4 @@
-import { DOCUMENT_ERRORS } from "@consts/upload-document.constants";
+import { DOCUMENT_ERRORS } from "@constants/upload-document.constants";
 import type { VerifyDocumentObjectInput } from "@src/types/document.types";
 import { throwError } from "@utils/throw-error";
 

@@ -8,7 +8,7 @@ const importGroup = (source) =>
   isBuiltin(source)
     ? 0
     : source.startsWith(".") ||
-        /^@(src|config|connection|consts|controllers|middlewares|migrations|models|repositories|routes|services|utils|validations|tests)(\/|$)/.test(
+        /^@(src|config|connection|constants|controllers|middlewares|migrations|models|repositories|routes|services|utils|validations|tests)(\/|$)/.test(
           source,
         )
       ? 2

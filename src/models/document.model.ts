@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { ProcessingStatus } from "@consts/job.constants";
+import type { ProcessingStatus } from "@constants/job.constants";
 import type { Identity } from "@models/underwriting.model";
 
 export enum DocumentType {

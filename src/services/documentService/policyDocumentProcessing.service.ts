@@ -10,8 +10,8 @@ import {
   MAX_NORMALIZED_BYTES,
   TextractStatus,
   TEXTRACT_FEATURES,
-} from "@consts/extraction.constants";
-import { JobErrorCategory, ProcessingStatus } from "@consts/job.constants";
+} from "@constants/extraction.constants";
+import { JobErrorCategory, ProcessingStatus } from "@constants/job.constants";
 import {
   normalizedDocumentSchema,
   rawPartSchema,

@@ -12,7 +12,7 @@ import type {
   InitializeUploadInput,
   DocumentSelection,
 } from "@models/document.model";
-import type { ProcessingStatus } from "@consts/job.constants";
+import type { ProcessingStatus } from "@constants/job.constants";
 
 export interface AuditInput {
   db: DatabaseSession;
