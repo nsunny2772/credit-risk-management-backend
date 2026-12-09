@@ -10,12 +10,15 @@ import createEmbeddingService from "@services/embedding.service";
 import createIdentityService, {
   type VerifyIdentity,
 } from "@services/identity.service";
+import { createDocumentUploadRoutes } from "@routes/document-upload.routes";
+import type { DocumentStorage } from "@services/s3-storage.service";
 import { AppError } from "@utils/app-error";
 
 export const createUnderwritingRoutes = (
   database: AppDatabase,
   config: Config,
   verify: VerifyIdentity = createIdentityService(config),
+  storage?: DocumentStorage,
 ) => {
   const router = Router();
   const controller = createApplicationController(
@@ -79,6 +82,10 @@ export const createUnderwritingRoutes = (
         ),
       });
     },
+  );
+  router.use(
+    "/organizations/:organizationId/documents",
+    createDocumentUploadRoutes(database, config, storage),
   );
   return router;
 };

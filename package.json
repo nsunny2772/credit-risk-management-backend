@@ -20,6 +20,8 @@
     "demo:prerequisites": "tsx src/prerequisites.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "3.1186.0",
+    "@aws-sdk/s3-request-presigner": "3.1186.0",
     "@langchain/langgraph": "^1.7.6",
     "@modelcontextprotocol/client": "^2.4.0",
     "@modelcontextprotocol/server": "^2.4.0",
