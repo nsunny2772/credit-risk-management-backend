@@ -1,18 +1,18 @@
-import type { DatabaseSession } from "@connection/database";
+import { MembershipEntity } from "@src/entities/membership.entity";
 import type {
-  Identity,
-  OrganizationRole,
-  TenantContext,
-} from "@models/underwriting.model";
+  TenantSessionInput,
+  TenantAuthorizationInput,
+} from "@src/types/database.types";
+import { requireEntityManager } from "@utils/entity-manager";
 import type { AppDatabase } from "@repositories/borrower.repository";
 import { AppError } from "@utils/app-error";
 
 const createTenantService = (database: AppDatabase) => {
-  const session = async <T>(
-    identity: Identity,
-    organizationId: string,
-    run: (db: DatabaseSession) => Promise<T>,
-  ) => {
+  const session = async <T>({
+    identity,
+    organizationId,
+    run,
+  }: TenantSessionInput<T>) => {
     if (!database.configured || !database.transaction)
       throw new AppError(
         503,
@@ -36,25 +36,32 @@ const createTenantService = (database: AppDatabase) => {
       return run(db);
     });
   };
-  const authorized = <T>(
-    identity: Identity,
-    organizationId: string,
-    allowed: readonly OrganizationRole[],
-    run: (db: DatabaseSession, context: TenantContext) => Promise<T>,
-  ) =>
-    session(identity, organizationId, async (db) => {
-      const result = await db.query<{ role: OrganizationRole }>(
-        "SELECT role FROM underwriting.memberships WHERE organization_id = $1 AND subject = $2 AND active",
-        [organizationId, identity.subject],
-      );
-      const role = result.rows[0]?.role;
-      if (!role || !allowed.includes(role))
-        throw new AppError(
-          403,
-          "FORBIDDEN",
-          "You do not have permission for this organization action",
-        );
-      return run(db, { ...identity, organizationId, role });
+  const authorized = <T>({
+    identity,
+    organizationId,
+    allowed,
+    run,
+  }: TenantAuthorizationInput<T>) =>
+    session({
+      identity,
+      organizationId,
+      run: async (db) => {
+        const membership = await requireEntityManager(db)
+          .getRepository(MembershipEntity)
+          .findOneBy({
+            organizationId,
+            subject: identity.subject,
+            active: true,
+          });
+        const role = membership?.role;
+        if (!role || !allowed.includes(role))
+          throw new AppError(
+            403,
+            "FORBIDDEN",
+            "You do not have permission for this organization action",
+          );
+        return run(db, { ...identity, organizationId, role });
+      },
     });
   return { session, authorized };
 };

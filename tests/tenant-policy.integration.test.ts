@@ -26,8 +26,14 @@ const ownerUrl = process.env.UNDERWRITING_TEST_OWNER_DATABASE_URL;
         const user = { subject: "policy-test-" + uuid() };
         const foreign = { subject: "foreign-" + uuid() };
         const apps = createApplicationRepository(database);
-        const a = await apps.createOrganization(user, "Policy Bank A");
-        const b = await apps.createOrganization(foreign, "Policy Bank B");
+        const a = await apps.createOrganization({
+          identity: user,
+          name: "Policy Bank A",
+        });
+        const b = await apps.createOrganization({
+          identity: foreign,
+          name: "Policy Bank B",
+        });
         const vector = Array.from({ length: 1024 }, (_, index) =>
           index === 0 ? 1 : 0,
         );
@@ -46,11 +52,11 @@ const ownerUrl = process.env.UNDERWRITING_TEST_OWNER_DATABASE_URL;
           const identity = kind === "foreign" ? foreign : user;
           const id = uuid();
           if (kind === "valid" || kind === "other-valid") ids.push(id);
-          await createTenantService(owner).authorized(
-            identity,
-            organizationId,
-            ["owner"],
-            async (db) => {
+          await createTenantService(owner).authorized({
+            identity: identity,
+            organizationId: organizationId,
+            allowed: ["owner"],
+            run: async (db) => {
               await db.query(
                 `INSERT INTO underwriting.policy_versions (organization_id,id,policy_key,version,product_code,title,original_object_key,original_sha256,status,effective_from,effective_to,approved_by,approved_at,created_by) VALUES ($1,$2,$8,'test-v1',$3,'Synthetic fixture','synthetic-original',$4,$5,'2026-01-01',$6,$7,now(),$7)`,
                 [
@@ -79,7 +85,7 @@ const ownerUrl = process.env.UNDERWRITING_TEST_OWNER_DATABASE_URL;
                 ],
               );
             },
-          );
+          });
         }
         let calls = 0;
         const policies = createTenantPolicyRepository(database, {

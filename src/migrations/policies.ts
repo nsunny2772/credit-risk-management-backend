@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import type pg from "pg";
+import type { DatabaseSession } from "@src/types/database.types";
 
 const policies = [
   {
@@ -38,14 +38,14 @@ const policies = [
   },
 ];
 
-export const seedPolicies = async (client: pg.Client) => {
+export const seedPolicies = async (client: Pick<DatabaseSession, "query">) => {
   for (const policy of policies) {
     const checksum = createHash("sha256").update(policy.passage).digest("hex");
     const existing = await client.query(
       "SELECT content_sha256 FROM credit_risk.policy_versions WHERE id = $1",
       [policy.id],
     );
-    if (existing.rows.length && existing.rows[0].content_sha256 !== checksum)
+    if (existing.rows.length && existing.rows[0]!.content_sha256 !== checksum)
       throw new Error("Policy passage changed; create a new policy version");
     await client.query(
       `INSERT INTO credit_risk.policy_versions

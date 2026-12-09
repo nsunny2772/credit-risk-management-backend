@@ -1,3 +1,4 @@
+import { In, Not } from "typeorm";
 import { v5 as policyId } from "uuid";
 
 import {
@@ -5,11 +6,10 @@ import {
   ProcessingStatus,
   JobErrorCategory,
 } from "@consts/job.constants";
-import {
-  DocumentStatus,
-  DocumentType,
-  type DocumentRecord,
-} from "@models/document.model";
+import { DocumentStatus, DocumentType } from "@models/document.model";
+import { DocumentEntity } from "@src/entities/document.entity";
+import { PolicyVersionEntity } from "@src/entities/policyVersion.entity";
+import { ProcessingEntity } from "@src/entities/processing.entity";
 import { policyDocumentJobId } from "@src/jobs/policyDocument.job";
 import type {
   ProcessingRepository,
@@ -21,6 +21,8 @@ import type {
   RegisterProcessingInput,
 } from "@src/types/job.types";
 import createTenantService from "@services/tenant.service";
+import { mapDocumentEntity } from "@utils/document-entity";
+import { requireEntityManager } from "@utils/entity-manager";
 import { throwError } from "@utils/throw-error";
 
 const { INVALID_DOCUMENT } = JOB_ERRORS;
@@ -36,16 +38,19 @@ export const registerDocumentProcessing = async ({
     documentId: document.id,
   };
   const jobId = policyDocumentJobId(payload);
-  await db.query(
-    "INSERT INTO underwriting.document_processing (organization_id,document_id,policy_id,policy_version_id,job_id) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (organization_id,document_id) DO NOTHING",
-    [
-      payload.tenantId,
-      payload.documentId,
-      payload.policyId,
-      payload.policyVersionId,
+  await requireEntityManager(db)
+    .getRepository(ProcessingEntity)
+    .createQueryBuilder()
+    .insert()
+    .values({
+      organizationId: payload.tenantId,
+      documentId: payload.documentId,
+      policyId: payload.policyId,
+      policyVersionId: payload.policyVersionId,
       jobId,
-    ],
-  );
+    })
+    .orIgnore()
+    .execute();
 };
 const createProcessingRepository = ({
   database,
@@ -56,22 +61,27 @@ const createProcessingRepository = ({
     organizationId,
     documentId,
   }: ProcessingEnqueueInput) => {
-    const payload = await tenants.authorized(
-      identity,
-      organizationId,
-      ["owner", "admin"],
-      async (db) => {
-        const result = await db.query<ProcessPolicyDocumentJob>(
-          `SELECT organization_id AS "tenantId",document_id AS "documentId",policy_id AS "policyId",policy_version_id AS "policyVersionId" FROM underwriting.document_processing WHERE organization_id=$1 AND document_id=$2`,
-          [organizationId, documentId],
-        );
-        if (!result.rows[0]) {
+    const payload = await tenants.authorized({
+      identity: identity,
+      organizationId: organizationId,
+      allowed: ["owner", "admin"],
+      run: async (db) => {
+        const record = await requireEntityManager(db)
+          .getRepository(ProcessingEntity)
+          .findOneBy({ organizationId, documentId });
+        if (!record) {
           const { code, message } = INVALID_DOCUMENT;
           throwError(409, code, message);
         }
-        return result.rows[0];
+        const { policyId, policyVersionId } = record;
+        return {
+          tenantId: organizationId,
+          documentId,
+          policyId,
+          policyVersionId,
+        };
       },
-    );
+    });
     return payload;
   };
   const markQueued = async ({
@@ -79,71 +89,84 @@ const createProcessingRepository = ({
     organizationId,
     documentId,
   }: ProcessingEnqueueInput) => {
-    await tenants.authorized(
-      identity,
-      organizationId,
-      ["owner", "admin"],
-      async (db) => {
-        await db.query(
-          "UPDATE underwriting.document_processing SET status=$3,updated_at=now() WHERE organization_id=$1 AND document_id=$2 AND status=$4",
-          [
-            organizationId,
-            documentId,
-            ProcessingStatus.QUEUED,
-            ProcessingStatus.UPLOADED,
-          ],
-        );
+    await tenants.authorized({
+      identity: identity,
+      organizationId: organizationId,
+      allowed: ["owner", "admin"],
+      run: async (db) => {
+        await requireEntityManager(db)
+          .getRepository(ProcessingEntity)
+          .update(
+            { organizationId, documentId, status: ProcessingStatus.UPLOADED },
+            { status: ProcessingStatus.QUEUED, updatedAt: new Date() },
+          );
       },
-    );
+    });
   };
   const begin = async ({ payload, token, attempt }: ProcessingAttemptInput) => {
-    const document = await tenants.session(
-      { subject: "background-worker" },
-      payload.tenantId,
-      async (db) => {
-        const result = await db.query<
-          DocumentRecord & { processingStatus: ProcessingStatus }
-        >(
-          `
-        SELECT d.organization_id AS "organizationId", d.id, d.kind AS "type",d.application_id AS "applicationId", d.document_type AS "documentType",d.title,d.policy_key AS "policyKey",d.policy_version AS "policyVersion",d.product_code AS "productCode",d.file_name AS "fileName",d.media_type AS "mediaType",d.byte_size AS "byteSize",d.sha256,d.object_key AS "objectKey",d.storage_namespace AS "storageNamespace",d.status,d.created_by AS "createdBy",d.created_at AS "createdAt",d.stored_at AS "storedAt",p.status AS "processingStatus"
-        FROM underwriting.document_processing p
-        JOIN underwriting.documents d ON d.organization_id=p.organization_id AND d.id=p.document_id
-        JOIN underwriting.policy_versions v ON v.organization_id=p.organization_id AND v.id=p.policy_version_id
-        WHERE p.organization_id=$1 AND p.document_id=$2 AND p.policy_version_id=$3 AND p.policy_id=$4 AND p.job_id=$5
-          AND v.original_object_key=d.object_key AND v.original_sha256=d.sha256 AND v.policy_key=d.policy_key AND v.version=d.policy_version
-        FOR UPDATE OF p`,
-          [
-            payload.tenantId,
-            payload.documentId,
-            payload.policyVersionId,
-            payload.policyId,
-            policyDocumentJobId(payload),
-          ],
-        );
-        const row = result.rows[0];
+    const document = await tenants.session({
+      identity: { subject: "background-worker" },
+      organizationId: payload.tenantId,
+      run: async (db) => {
+        const manager = requireEntityManager(db);
+        const processing = manager.getRepository(ProcessingEntity);
+        const record = await processing.findOne({
+          where: {
+            organizationId: payload.tenantId,
+            documentId: payload.documentId,
+            policyVersionId: payload.policyVersionId,
+            policyId: payload.policyId,
+            jobId: policyDocumentJobId(payload),
+          },
+          lock: { mode: "pessimistic_write" },
+        });
+        if (!record) {
+          const { code, message } = INVALID_DOCUMENT;
+          throwError(409, code, message);
+        }
+        const original = await manager.getRepository(DocumentEntity).findOneBy({
+          organizationId: payload.tenantId,
+          id: payload.documentId,
+        });
+        const version = await manager
+          .getRepository(PolicyVersionEntity)
+          .findOneBy({
+            organizationId: payload.tenantId,
+            id: payload.policyVersionId,
+          });
         if (
-          !row ||
-          row.type !== DocumentType.POLICY ||
-          row.status !== DocumentStatus.STORED ||
-          policyId(row.policyKey!, row.organizationId) !== payload.policyId
+          !original ||
+          !version ||
+          original.type !== DocumentType.POLICY ||
+          original.status !== DocumentStatus.STORED ||
+          policyId(original.policyKey!, original.organizationId) !==
+            payload.policyId ||
+          version.originalObjectKey !== original.objectKey ||
+          version.originalSha256 !== original.sha256 ||
+          version.policyKey !== original.policyKey ||
+          version.version !== original.policyVersion
         ) {
           const { code, message } = INVALID_DOCUMENT;
           throwError(409, code, message);
         }
-        if (row.processingStatus === ProcessingStatus.PROCESSED) return null;
-        await db.query(
-          "UPDATE underwriting.document_processing SET status=$3,attempt=$4,attempt_token=$5,error_category=NULL,updated_at=now() WHERE organization_id=$1 AND document_id=$2",
-          [
-            payload.tenantId,
-            payload.documentId,
-            ProcessingStatus.PROCESSING,
+        if (record.status === ProcessingStatus.PROCESSED) return null;
+        await processing.update(
+          { organizationId: payload.tenantId, documentId: payload.documentId },
+          {
+            status: ProcessingStatus.PROCESSING,
             attempt,
-            token,
-          ],
+            attemptToken: token,
+            errorCategory: null,
+            updatedAt: new Date(),
+          },
         );
-        return row;
+        const result = mapDocumentEntity({
+          document: original,
+          processingStatus: ProcessingStatus.PROCESSING,
+        });
+        return result;
       },
-    );
+    });
     return document;
   };
   const finish = async ({
@@ -152,44 +175,54 @@ const createProcessingRepository = ({
     status,
     errorCategory,
   }: ProcessingFinishInput) => {
-    await tenants.session(
-      { subject: "background-worker" },
-      payload.tenantId,
-      async (db) => {
-        await db.query(
-          "UPDATE underwriting.document_processing SET status=$3,error_category=$4,updated_at=now() WHERE organization_id=$1 AND document_id=$2 AND attempt_token=$5 AND status<>$6",
-          [
-            payload.tenantId,
-            payload.documentId,
-            status,
-            errorCategory ?? null,
-            token,
-            ProcessingStatus.PROCESSED,
-          ],
-        );
+    await tenants.session({
+      identity: { subject: "background-worker" },
+      organizationId: payload.tenantId,
+      run: async (db) => {
+        await requireEntityManager(db)
+          .getRepository(ProcessingEntity)
+          .update(
+            {
+              organizationId: payload.tenantId,
+              documentId: payload.documentId,
+              attemptToken: token,
+              status: Not(ProcessingStatus.PROCESSED),
+            },
+            {
+              status,
+              errorCategory: errorCategory ?? null,
+              updatedAt: new Date(),
+            },
+          );
       },
-    );
+    });
   };
   const failTerminal = async (payload: ProcessPolicyDocumentJob) => {
-    await tenants.session(
-      { subject: "background-worker" },
-      payload.tenantId,
-      async (db) => {
-        await db.query(
-          "UPDATE underwriting.document_processing SET status=$6,error_category=$7,updated_at=now() WHERE organization_id=$1 AND document_id=$2 AND policy_version_id=$3 AND policy_id=$4 AND job_id=$5 AND status NOT IN ($8,$6)",
-          [
-            payload.tenantId,
-            payload.documentId,
-            payload.policyVersionId,
-            payload.policyId,
-            policyDocumentJobId(payload),
-            ProcessingStatus.FAILED,
-            JobErrorCategory.INFRASTRUCTURE_UNAVAILABLE,
-            ProcessingStatus.PROCESSED,
-          ],
-        );
+    await tenants.session({
+      identity: { subject: "background-worker" },
+      organizationId: payload.tenantId,
+      run: async (db) => {
+        await requireEntityManager(db)
+          .getRepository(ProcessingEntity)
+          .update(
+            {
+              organizationId: payload.tenantId,
+              documentId: payload.documentId,
+              policyVersionId: payload.policyVersionId,
+              policyId: payload.policyId,
+              jobId: policyDocumentJobId(payload),
+              status: Not(
+                In([ProcessingStatus.PROCESSED, ProcessingStatus.FAILED]),
+              ),
+            },
+            {
+              status: ProcessingStatus.FAILED,
+              errorCategory: JobErrorCategory.INFRASTRUCTURE_UNAVAILABLE,
+              updatedAt: new Date(),
+            },
+          );
       },
-    );
+    });
   };
   return { getPayload, markQueued, begin, finish, failTerminal };
 };
