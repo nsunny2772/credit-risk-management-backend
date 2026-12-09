@@ -8,6 +8,18 @@ config({
   quiet: true,
 });
 const schema = yup.object({
+  S3_PRESIGNED_UPLOAD_EXPIRY_SECONDS: yup
+    .number()
+    .integer()
+    .min(60)
+    .max(900)
+    .default(600),
+  S3_PRESIGNED_DOWNLOAD_EXPIRY_SECONDS: yup
+    .number()
+    .integer()
+    .min(30)
+    .max(300)
+    .default(60),
   APPLICATION_MODE: yup
     .string()
     .oneOf(["underwriting", "legacy_demo"])
@@ -47,7 +59,9 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env) => {
     .replace(/^(['"])(.*)\1$/, "$2");
   return {
     s3Region: (env.AWS_REGION ?? env.AWS_DEFAULT_REGION ?? "").trim(),
-    s3Bucket: (env.S3_BUCKET ?? "").trim(),
+    s3Bucket: (env.S3_DOCUMENT_BUCKET ?? env.S3_BUCKET ?? "").trim(),
+    s3UploadExpirySeconds: settings.S3_PRESIGNED_UPLOAD_EXPIRY_SECONDS,
+    s3DownloadExpirySeconds: settings.S3_PRESIGNED_DOWNLOAD_EXPIRY_SECONDS,
     embeddingUrl: (env.EMBEDDING_URL ?? "http://127.0.0.1:8081").trim(),
     embeddingApiKey: (env.EMBEDDING_API_KEY ?? "").trim(),
     embeddingRevision: (env.EMBEDDING_REVISION ?? "").trim(),

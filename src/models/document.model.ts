@@ -27,7 +27,11 @@ export const documentSchema = z.discriminatedUnion("kind", [
       policyVersion: z.string().trim().min(1).max(100),
       productCode: z.string().trim().min(1).max(100),
     })
-    .strict(),
+    .strict()
+    .refine(
+      (input) => input.fileName.toLowerCase().endsWith(".pdf"),
+      "Policy files must use the PDF extension",
+    ),
   z
     .object({
       ...common,
@@ -89,7 +93,11 @@ export const publicDocument = (row: DocumentRecord) => ({
   mediaType: row.mediaType,
   byteSize: row.byteSize,
   sha256: row.sha256,
-  status: row.status,
+  status:
+    row.status === "stored"
+      ? ("UPLOADED" as const)
+      : ("UPLOAD_PENDING" as const),
+  policyVersionId: row.kind === "policy" ? row.id : null,
   createdAt: row.createdAt,
   storedAt: row.storedAt,
   processingStatus: "not_started" as const,

@@ -41,10 +41,6 @@ Application POSTs require a UUID `Idempotency-Key`. Lists return at most 50 appl
 
 This is the tenant/application/retrieval foundation, not the complete expanded platform. Policy approval APIs, broad document extraction, BullMQ/Redis jobs, four Python/LangGraph agents and tenant-scoped MCP, query rewriting/reranking and relevance-driven retrieval, approved scoring/report generation and final lending-decision workflow still need implementation and live acceptance. See the primary brief; do not mark these complete from schemas or role cards alone.
 
-## Private original document uploads
+## Direct document uploads
 
-Organization owners/admins can upload policy PDFs; owners/admins/analysts can upload borrower PDF, PNG, JPEG and CSV originals. Tenant membership is checked before accepting bytes. Reservations and retries are idempotent, originals are immutable, and downloads use 60-second attachment links. Limits are 20 MiB per file and 500 documents / 1 GiB reserved per organization. Signature and checksum checks do not constitute antivirus scanning, extraction, verification or policy approval; stored originals remain unprocessed and unverified.
-
-Set `S3_BUCKET` and `AWS_REGION` in backend `.env`. The AWS SDK uses its standard credential chain (IAM role, AWS profile or environment credentials). Use a private bucket with Block Public Access and default encryption, and limit the application IAM permissions to GetObject and PutObject under its organizations prefix. No AWS resources are provisioned by the app. Live S3 acceptance remains pending bucket/region/credentials; automated storage tests use an explicit transport double.
-
-Document routes under `/organizations/:organizationId/documents` support capabilities, paginated listing, metadata reservation (UUID Idempotency-Key), raw `PUT /:documentId/content` as application/octet-stream, and `GET /:documentId/download`. Run migrations with the migration owner; the runtime role needs SELECT/INSERT on underwriting.documents and UPDATE only on status/stored_at, preserving RLS.
+Reusable presigned PUT/GET storage, tenant-prefixed key builders and verified completion are implemented for policy PDFs. File bytes travel directly from the browser to private S3. Existing borrower originals remain readable; new borrower uploads are deferred. See [document storage setup and API flow](docs/document-storage.md). No OCR, workers or RAG are introduced by this feature. Live AWS acceptance is pending configuration.

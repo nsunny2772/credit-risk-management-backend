@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import { v4 as uuid } from "uuid";
+import { v4 as uuid, v5 as policyId } from "uuid";
 
 import type { DatabaseSession } from "@connection/database";
 import type { DocumentRecord, NewDocument } from "@models/document.model";
@@ -11,6 +11,10 @@ import type {
 } from "@models/underwriting.model";
 import type { AppDatabase } from "@repositories/borrower.repository";
 import createTenantService from "@services/tenant.service";
+import {
+  buildPolicyDocumentKey,
+  buildApplicationDocumentKey,
+} from "@utils/storage-key";
 import { AppError } from "@utils/app-error";
 
 const readRoles: OrganizationRole[] = [
@@ -128,6 +132,18 @@ const createDocumentRepository = (database: AppDatabase) => {
               "Loan application not found",
             );
         }
+        if (input.kind === "policy") {
+          const versions = await db.query(
+            "SELECT id FROM underwriting.policy_versions WHERE organization_id=$1 AND policy_key=$2 AND version=$3 UNION ALL SELECT id FROM underwriting.documents WHERE organization_id=$1 AND policy_key=$2 AND policy_version=$3",
+            [organizationId, input.policyKey, input.policyVersion],
+          );
+          if (versions.rows.length)
+            throw new AppError(
+              409,
+              "POLICY_VERSION_EXISTS",
+              "This policy version already has an original or pending upload",
+            );
+        }
         const usage = await db.query<{ count: string; bytes: string }>(
           "SELECT count(*)::text AS count,coalesce(sum(byte_size),0)::text AS bytes FROM underwriting.documents WHERE organization_id=$1",
           [organizationId],
@@ -167,7 +183,18 @@ const createDocumentRepository = (database: AppDatabase) => {
             "This document is already attached in this policy version or loan application",
           );
         const id = uuid();
-        const objectKey = `organizations/${organizationId}/documents/${id}/${input.sha256}`;
+        const objectKey =
+          input.kind === "policy"
+            ? buildPolicyDocumentKey(
+                organizationId,
+                policyId(input.policyKey, organizationId),
+                id,
+              )
+            : buildApplicationDocumentKey(
+                organizationId,
+                input.applicationId,
+                id,
+              );
         const result = await db.query<DocumentRecord>(
           `INSERT INTO underwriting.documents (organization_id,id,kind,application_id,document_type,title,policy_key,policy_version,product_code,file_name,media_type,byte_size,sha256,object_key,storage_namespace,created_by,request_key,request_hash) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) RETURNING ${columns}`,
           [
@@ -237,6 +264,36 @@ const createDocumentRepository = (database: AppDatabase) => {
           `UPDATE underwriting.documents SET status='stored',stored_at=now() WHERE organization_id=$1 AND id=$2 AND status='awaiting_upload' RETURNING ${columns}`,
           [organizationId, id],
         );
+        if (document.kind === "policy") {
+          const version = await db.query<{
+            id: string;
+            original_sha256: string;
+            original_object_key: string;
+          }>(
+            "SELECT id,original_sha256,original_object_key FROM underwriting.policy_versions WHERE organization_id=$1 AND policy_key=$2 AND version=$3",
+            [organizationId, document.policyKey, document.policyVersion],
+          );
+          if (version.rows.length)
+            throw new AppError(
+              409,
+              "POLICY_VERSION_EXISTS",
+              "This policy version already has an original",
+            );
+          await db.query(
+            "INSERT INTO underwriting.policy_versions (organization_id,id,policy_key,version,product_code,title,original_object_key,original_sha256,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
+            [
+              organizationId,
+              id,
+              document.policyKey,
+              document.policyVersion,
+              document.productCode,
+              document.title,
+              document.objectKey,
+              document.sha256,
+              actor.subject,
+            ],
+          );
+        }
         await audit(db, actor, "document_original_stored", id);
         return result.rows[0]!;
       },

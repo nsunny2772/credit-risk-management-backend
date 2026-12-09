@@ -26,6 +26,7 @@ const createDocumentUploadController = (service: DocumentUploadService) => {
         "Provide valid document metadata and a UUID Idempotency-Key",
       );
     const { identity, organizationId } = context(request, response);
+    response.set("Cache-Control", "private, no-store");
     response
       .status(201)
       .json(
@@ -68,23 +69,16 @@ const createDocumentUploadController = (service: DocumentUploadService) => {
       ),
     );
   };
-  const upload = async (request: Request, response: Response) => {
-    if (!Buffer.isBuffer(request.body))
-      throw new AppError(
-        415,
-        "INVALID_DOCUMENT_CONTENT",
-        "Upload the original bytes as application/octet-stream",
-      );
+  const complete = async (request: Request, response: Response) => {
     const { identity, organizationId, id } = context(request, response);
-    response.json(
-      await service.upload(identity, organizationId, id, request.body),
-    );
+    response.set("Cache-Control", "private, no-store");
+    response.json(await service.complete(identity, organizationId, id));
   };
   const download = async (request: Request, response: Response) => {
     const { identity, organizationId, id } = context(request, response);
     response.set("Cache-Control", "private, no-store");
     response.json(await service.download(identity, organizationId, id));
   };
-  return { capabilities, reserve, list, upload, download };
+  return { capabilities, reserve, list, complete, download };
 };
 export default createDocumentUploadController;

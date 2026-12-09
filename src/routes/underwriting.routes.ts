@@ -11,14 +11,14 @@ import createIdentityService, {
   type VerifyIdentity,
 } from "@services/identity.service";
 import { createDocumentUploadRoutes } from "@routes/document-upload.routes";
-import type { DocumentStorage } from "@services/s3-storage.service";
+import type { ObjectStorageService } from "@services/object-storage.service";
 import { AppError } from "@utils/app-error";
 
 export const createUnderwritingRoutes = (
   database: AppDatabase,
   config: Config,
   verify: VerifyIdentity = createIdentityService(config),
-  storage?: DocumentStorage,
+  storage?: ObjectStorageService,
 ) => {
   const router = Router();
   const controller = createApplicationController(
