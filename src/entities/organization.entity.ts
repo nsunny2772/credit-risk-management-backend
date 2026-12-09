@@ -1,8 +1,15 @@
-import { Entity, Column, PrimaryColumn } from "typeorm";
+import { Entity, Column, PrimaryColumn, Check } from "typeorm";
 
-@Entity({ name: "organizations", schema: "underwriting", synchronize: false })
+@Entity({ name: "organizations", schema: "underwriting" })
+@Check(
+  "organizations_name_check",
+  "(((length(name) >= 1) AND (length(name) <= 200)))",
+)
 export class OrganizationEntity {
-  @PrimaryColumn({ type: "uuid" })
+  @PrimaryColumn({
+    type: "uuid",
+    primaryKeyConstraintName: "organizations_pkey",
+  })
   id: string;
 
   @Column({ type: "text" })

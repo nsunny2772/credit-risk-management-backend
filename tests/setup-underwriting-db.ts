@@ -1,11 +1,6 @@
 import { appendFile } from "node:fs/promises";
 
-import pg from "pg";
-
-import { documentProcessing } from "@migrations/document-processing";
-import { uploadDocuments } from "@migrations/upload-documents";
-import { underwriting } from "@migrations/underwriting";
-import { underwritingPolicies } from "@migrations/underwriting-policies";
+import { createDataSource } from "@connection/data-source";
 
 const connectionString = process.env.UNDERWRITING_SETUP_DATABASE_URL;
 if (!connectionString || !process.env.GITHUB_ENV)
@@ -18,13 +13,13 @@ if (
   address.pathname !== "/underwriting_test_ci"
 )
   throw new Error("Refusing to prepare a non-CI database");
-const client = new pg.Client({ connectionString });
-await client.connect();
+const client = createDataSource({ connectionString });
+await client.initialize();
 try {
-  await client.query(underwriting);
-  await client.query(underwritingPolicies);
-  await client.query(uploadDocuments);
-  await client.query(documentProcessing);
+  await client.query(
+    "CREATE ROLE credit_risk_app NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE",
+  );
+  await client.runMigrations({ transaction: "all" });
   for (const role of ["underwriting_ci_runtime", "underwriting_ci_fixture"]) {
     await client.query(
       `CREATE ROLE ${role} LOGIN PASSWORD 'synthetic-ci-only' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE`,
@@ -45,6 +40,7 @@ try {
   await client.query(
     "GRANT UPDATE (status,attempt,attempt_token,error_category,updated_at) ON underwriting.document_processing TO underwriting_ci_runtime",
   );
+  await client.query("GRANT credit_risk_app TO underwriting_ci_runtime");
   const runtime = new URL(connectionString);
   runtime.username = "underwriting_ci_runtime";
   runtime.password = "synthetic-ci-only";
@@ -59,5 +55,5 @@ try {
     "Prepared isolated PostgreSQL/pgvector CI fixtures with non-bypass roles",
   );
 } finally {
-  await client.end();
+  await client.destroy();
 }

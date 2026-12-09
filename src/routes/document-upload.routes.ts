@@ -1,6 +1,8 @@
 import { Router } from "express";
 import { z } from "zod";
 
+import createExtractionRepository from "@repositories/extraction.repository";
+import createPolicyExtractionController from "@controllers/policy-extraction.controller";
 import createDocumentUploadController from "@controllers/document-upload.controller";
 import createProcessingRepository from "@repositories/processing.repository";
 import createJobProducer from "@src/queues/background.queue";
@@ -19,6 +21,13 @@ export const createDocumentUploadRoutes = ({
 }: DocumentRoutesInput) => {
   const router = Router({ mergeParams: true });
   const repository = createDocumentRepository(database);
+  const documentService = createDocumentService({
+    repository,
+    storage,
+    extractions: createExtractionRepository({ database }),
+  });
+  const extractionController =
+    createPolicyExtractionController(documentService);
   const controller = createDocumentUploadController({
     uploadService: createUploadService({
       repository,
@@ -26,7 +35,7 @@ export const createDocumentUploadRoutes = ({
       producer,
       processingRepository: createProcessingRepository({ database }),
     }),
-    documentService: createDocumentService({ repository, storage }),
+    documentService,
   });
   router.param("documentId", (_request, _response, next, id: string) => {
     if (!z.string().uuid().safeParse(id).success)
@@ -38,5 +47,7 @@ export const createDocumentUploadRoutes = ({
   router.post("/", controller.reserve);
   router.post("/:documentId/complete", controller.complete);
   router.get("/:documentId/download", controller.download);
+  router.get("/:documentId/extraction", extractionController.inspect);
+  router.get("/:documentId/extraction/raw", extractionController.rawDownload);
   return router;
 };

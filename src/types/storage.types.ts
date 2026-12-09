@@ -26,6 +26,7 @@ export interface ObjectStorageService {
   ) => Promise<PresignedDownload>;
   getObjectMetadata: (key: string) => Promise<ObjectMetadata | undefined>;
   objectExists: (key: string) => Promise<boolean>;
+  writeObject: (input: WriteObjectInput) => Promise<void>;
   readObject: (input: ReadObjectInput) => Promise<Buffer>;
   deleteObject: (key: string) => Promise<void>;
 }
@@ -52,4 +53,8 @@ export interface PresignedUpload {
   url: string;
   headers: Record<string, string>;
   expiresIn: number;
+}
+
+export interface WriteObjectInput extends UploadObjectInput {
+  body: Buffer;
 }

@@ -1,13 +1,26 @@
-import { Entity, Column, PrimaryColumn } from "typeorm";
+import { Entity, Column, PrimaryColumn, Check, ForeignKey } from "typeorm";
+
+import { OrganizationEntity } from "@src/entities/organization.entity";
 
 import type { OrganizationRole } from "@models/underwriting.model";
 
-@Entity({ name: "memberships", schema: "underwriting", synchronize: false })
+@Entity({ name: "memberships", schema: "underwriting" })
+@ForeignKey(() => OrganizationEntity, ["organizationId"], ["id"], {
+  name: "memberships_organization_id_fkey",
+})
+@Check(
+  "memberships_role_check",
+  "((role = ANY (ARRAY['owner'::text, 'admin'::text, 'analyst'::text, 'reviewer'::text, 'viewer'::text])))",
+)
 export class MembershipEntity {
-  @PrimaryColumn({ type: "uuid", name: "organization_id" })
+  @PrimaryColumn({
+    type: "uuid",
+    name: "organization_id",
+    primaryKeyConstraintName: "memberships_pkey",
+  })
   organizationId: string;
 
-  @PrimaryColumn({ type: "text" })
+  @PrimaryColumn({ type: "text", primaryKeyConstraintName: "memberships_pkey" })
   subject: string;
 
   @Column({ type: "text" })

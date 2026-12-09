@@ -5,11 +5,12 @@ import {
   policyDocumentJobSchema,
   policyDocumentJobId,
 } from "@src/jobs/policyDocument.job";
-import createPolicyDocumentProcessingService from "@services/policyProcessingService/policyDocumentProcessing.service";
+import createPolicyDocumentProcessingService from "@services/documentService/policyDocumentProcessing.service";
 import type {
   PolicyProcessingDependencies,
   PolicyProcessorInput,
 } from "@src/types/job.types";
+import { ProcessingDeferredError } from "@utils/processing-deferred-error";
 import { AppError } from "@utils/app-error";
 
 const createPolicyDocumentProcessor = (
@@ -34,11 +35,20 @@ const createPolicyDocumentProcessor = (
       });
       return result;
     } catch (error) {
+      if (error instanceof ProcessingDeferredError) throw error;
       if (error instanceof AppError && error.status < 500)
-        throw new UnrecoverableError(JobErrorCategory.INVALID_DOCUMENT);
+        throw new UnrecoverableError(
+          error.code === JobErrorCategory.TEXTRACT_PERMANENT
+            ? error.code
+            : JobErrorCategory.INVALID_DOCUMENT,
+        );
       throw new Error(
         error instanceof AppError
-          ? JobErrorCategory.STORAGE_UNAVAILABLE
+          ? Object.values(JobErrorCategory).includes(
+              error.code as JobErrorCategory,
+            )
+            ? error.code
+            : JobErrorCategory.STORAGE_UNAVAILABLE
           : JobErrorCategory.INFRASTRUCTURE_UNAVAILABLE,
         { cause: error },
       );

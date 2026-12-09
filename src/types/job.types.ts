@@ -1,6 +1,10 @@
 import type { ConnectionOptions } from "bullmq";
 import type { Logger } from "winston";
 
+import type {
+  ExtractionPipelineDependencies,
+  TextractService,
+} from "@src/types/extraction.types";
 import type createWorkerService from "@src/workerService/worker.service";
 import type { Config } from "@config";
 import type { DatabaseSession } from "@connection/database";
@@ -54,11 +58,11 @@ export interface ProcessingEnqueueInput {
   organizationId: string;
   documentId: string;
 }
-export interface PolicyProcessingDependencies {
+export interface PolicyProcessingDependencies extends ExtractionPipelineDependencies {
   repository: ProcessingRepository;
-  storage: ObjectStorageService;
 }
 export interface WorkerDependencies {
+  textract?: TextractService;
   config: Config;
   database: AppDatabase;
   storage: ObjectStorageService;

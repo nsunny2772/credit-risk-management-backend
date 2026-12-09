@@ -13,16 +13,16 @@
     "format:check": "prettier --check .",
     "build": "tsc -p tsconfig.build.json && tsc-alias -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
-    "db:migrate": "tsx src/migrations/index.ts migrate",
-    "db:seed": "tsx src/migrations/index.ts seed",
-    "db:reset-demo": "tsx src/migrations/index.ts reset-demo",
-    "db:policies": "tsx src/migrations/index.ts policies",
+    "db:migrate": "node --import tsx ./node_modules/typeorm/cli.js migration:run -d src/connection/migration-data-source.ts",
     "demo:prerequisites": "tsx src/prerequisites.ts",
     "worker:dev": "tsx watch src/workerService/main.ts",
-    "worker:start": "node dist/workerService/main.js"
+    "worker:start": "node dist/workerService/main.js",
+    "db:migration:generate": "node --import tsx ./node_modules/typeorm/cli.js migration:generate -d src/connection/migration-data-source.ts",
+    "db:migration:show": "node --import tsx ./node_modules/typeorm/cli.js migration:show -d src/connection/migration-data-source.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1186.0",
+    "@aws-sdk/client-textract": "3.1186.0",
     "@aws-sdk/s3-request-presigner": "3.1186.0",
     "@langchain/langgraph": "^1.7.6",
     "@modelcontextprotocol/client": "^2.4.0",

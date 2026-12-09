@@ -1,15 +1,14 @@
-import { Worker, UnrecoverableError } from "bullmq";
+import { Worker, UnrecoverableError, DelayedError } from "bullmq";
 
-import {
-  JobType,
-  JobErrorCategory,
-  ProcessingStatus,
-} from "@consts/job.constants";
+import { JobType, JobErrorCategory } from "@consts/job.constants";
 import {
   policyDocumentJobSchema,
   policyDocumentJobId,
 } from "@src/jobs/policyDocument.job";
 import createPolicyDocumentProcessor from "@src/processors/policyDocument.processor";
+import createExtractionRepository from "@repositories/extraction.repository";
+import createTextractService from "@services/documentService/textract.service";
+import { ProcessingDeferredError } from "@utils/processing-deferred-error";
 import createProcessingRepository from "@repositories/processing.repository";
 import type { WorkerDependencies } from "@src/types/job.types";
 import { createRedisConnection } from "@utils/redis-connection";
@@ -19,6 +18,7 @@ const createWorkerService = ({
   database,
   storage,
   logger,
+  textract,
 }: WorkerDependencies) => {
   if (!config.redisUrl || !database.configured || !storage.configured)
     throw new Error(
@@ -27,11 +27,15 @@ const createWorkerService = ({
   const repository = createProcessingRepository({ database });
   const processor = createPolicyDocumentProcessor({
     repository,
+    config,
     storage,
+    logger,
+    textract: textract ?? createTextractService({ config }),
+    extractions: createExtractionRepository({ database }),
   });
   const worker = new Worker(
     config.policyQueueName,
-    async (job) => {
+    async (job, token) => {
       const parsed = policyDocumentJobSchema.safeParse(job.data);
       const context = {
         jobId: job.id,
@@ -52,10 +56,14 @@ const createWorkerService = ({
         logger.info("background_job", {
           ...context,
           operation: "finish",
-          status: ProcessingStatus.PROCESSED,
+          status: result.status,
         });
         return result;
       } catch (error) {
+        if (error instanceof ProcessingDeferredError) {
+          await job.moveToDelayed(Date.now() + error.delayMs, token);
+          throw new DelayedError();
+        }
         logger.error("background_job", {
           ...context,
           operation: "failed",

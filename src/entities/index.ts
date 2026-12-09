@@ -1,3 +1,4 @@
+import { PolicyExtractionEntity } from "@src/entities/policyExtraction.entity";
 import { OrganizationEntity } from "@src/entities/organization.entity";
 import { MembershipEntity } from "@src/entities/membership.entity";
 import { ApplicationEntity } from "@src/entities/application.entity";
@@ -8,6 +9,7 @@ import { AuditEntity } from "@src/entities/audit.entity";
 import { PolicyChunkEntity } from "@src/entities/policyChunk.entity";
 
 export const underwritingEntities = [
+  PolicyExtractionEntity,
   OrganizationEntity,
   MembershipEntity,
   ApplicationEntity,

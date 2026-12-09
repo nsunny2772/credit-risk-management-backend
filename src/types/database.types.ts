@@ -43,7 +43,3 @@ export interface TenantAuthorizationInput<T> {
   allowed: readonly OrganizationRole[];
   run: (db: DatabaseSession, context: TenantContext) => Promise<T>;
 }
-
-export interface MigrationChecksumRow {
-  checksum: string;
-}

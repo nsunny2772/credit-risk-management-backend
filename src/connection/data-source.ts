@@ -1,7 +1,8 @@
+import { fileURLToPath } from "node:url";
+
 import "reflect-metadata";
 import { DataSource } from "typeorm";
 
-import { databaseMigrations } from "@migrations/history";
 import { underwritingEntities } from "@src/entities/index";
 import type { DataSourceInput } from "@src/types/database.types";
 
@@ -13,7 +14,11 @@ export const createDataSource = ({ connectionString }: DataSourceInput) =>
     synchronize: false,
     dropSchema: false,
     migrationsRun: false,
-    migrations: databaseMigrations,
+    migrations: [
+      fileURLToPath(
+        new URL("../migrations/generated/*{.ts,.js}", import.meta.url),
+      ),
+    ],
     migrationsTableName: "credit_risk_typeorm_migrations",
     migrationsTransactionMode: "all",
     logging: false,

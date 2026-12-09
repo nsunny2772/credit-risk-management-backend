@@ -70,6 +70,7 @@ const url = process.env.UNDERWRITING_TEST_DATABASE_URL;
       let downloads = 0;
       const storage: DocumentStorage = {
         configured: true,
+        writeObject: async () => undefined,
         namespace: "explicit-test-s3/private-bucket",
         createPresignedUploadUrl: async (input) => {
           uploads.set(input.metadata.documentid!, {
