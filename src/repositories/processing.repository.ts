@@ -149,7 +149,12 @@ const createProcessingRepository = ({
           const { code, message } = INVALID_DOCUMENT;
           throwError(409, code, message);
         }
-        if (record.status === ProcessingStatus.PROCESSED) return null;
+        if (
+          [ProcessingStatus.PARSED, ProcessingStatus.REVIEW_REQUIRED].includes(
+            record.status,
+          )
+        )
+          return null;
         await processing.update(
           { organizationId: payload.tenantId, documentId: payload.documentId },
           {
@@ -186,7 +191,9 @@ const createProcessingRepository = ({
               organizationId: payload.tenantId,
               documentId: payload.documentId,
               attemptToken: token,
-              status: Not(ProcessingStatus.PROCESSED),
+              status: Not(
+                In([ProcessingStatus.PARSED, ProcessingStatus.REVIEW_REQUIRED]),
+              ),
             },
             {
               status,
@@ -212,7 +219,12 @@ const createProcessingRepository = ({
               policyId: payload.policyId,
               jobId: policyDocumentJobId(payload),
               status: Not(
-                In([ProcessingStatus.PROCESSED, ProcessingStatus.FAILED]),
+                In([
+                  ProcessingStatus.PROCESSED,
+                  ProcessingStatus.PARSED,
+                  ProcessingStatus.REVIEW_REQUIRED,
+                  ProcessingStatus.FAILED,
+                ]),
               ),
             },
             {

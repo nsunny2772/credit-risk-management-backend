@@ -47,7 +47,7 @@ Reusable presigned PUT/GET storage, tenant-prefixed key builders and verified co
 
 ## Background worker
 
-The reusable BullMQ worker runs separately from the API using the same backend package. Use local Redis via `REDIS_URL=redis://127.0.0.1:6379/0`; the default `JOB_QUEUE_PREFIX=credit-risk-underwriting` isolates queue keys. Apply migration 012 and restricted processing-table grants with the migration owner. Start with `npm run worker:dev`, or build and use `npm run worker:start`. Worker health is served on `WORKER_HEALTH_PORT` (default 3002).
+The reusable BullMQ worker runs separately from the API using the same backend package. Use local Redis via `REDIS_URL=redis://127.0.0.1:6379/0`; the default `JOB_QUEUE_PREFIX=credit-risk-underwriting` isolates queue keys. Apply the generated TypeORM baseline and security migrations with the migration owner. Start with `npm run worker:dev`, or build and use `npm run worker:start`. Worker health is served on `WORKER_HEALTH_PORT` (default 3002).
 
 Verified policy upload completion automatically enqueues `PROCESS_POLICY_DOCUMENT`. The worker retrieves trusted metadata and the original S3 bytes, validates integrity and records processing status. In this phase, `PROCESSED` means accessibility/integrity verified—not parsed, OCR-extracted or approved. Jobs carry identifiers only and use deterministic IDs with bounded retries. If Redis enqueue is missed after the database commit, retry completion; an automatic outbox recovery mechanism is not implemented yet. Real S3 acceptance remains pending AWS configuration.
 
@@ -55,4 +55,12 @@ Verified policy upload completion automatically enqueues `PROCESS_POLICY_DOCUMEN
 
 The API and worker share a TypeORM DataSource with mapped underwriting entities. Organization/membership, application, document, policy-version, audit and processing CRUD use repositories obtained from the transaction's EntityManager. Tenant settings and row-security checks are applied on the same QueryRunner connection; do not use global repositories for tenant operations. Schema synchronization, schema dropping and automatic startup migrations are disabled.
 
-`npm run db:migrate` now uses TypeORM migrations with the separate migration-owner connection. The existing 001–012 SQL and checksums are preserved; the adoption bridge records already-applied versions in `credit_risk_typeorm_migrations` without rerunning their SQL. SQL remains explicit for RLS settings, advisory locks, vector ranking and preserved legacy monitoring queries, all executed through TypeORM connections. The `pg` dependency remains the PostgreSQL driver used by TypeORM, not a separate application-managed pool.
+`npm run db:migrate` now uses TypeORM migrations with the separate migration-owner connection. The runner uses only the three generated TypeORM migrations for the current underwriting schema and security rules. The legacy SQL migration runner and demo seed/reset/policy scripts have been removed. SQL remains explicit for RLS settings, advisory locks, vector ranking and preserved legacy monitoring queries, all executed through TypeORM connections. The `pg` dependency remains the PostgreSQL driver used by TypeORM, not a separate application-managed pool.
+
+### Local TypeORM migration baseline
+
+The local development database was reset with user approval. Underwriting schema changes now use entity-generated TypeORM migrations in `src/migrations/generated/`. Generate changes with `npm run db:migration:generate -- src/migrations/generated/FeatureName`, review the diff, then apply with `npm run db:migrate`. Automatic schema synchronization remains disabled. Tenant security, immutable triggers and custom indexes are retained in a separate scripted security migration. Provision the existing `credit_risk_app` runtime role before applying that migration.
+
+Only the generated TypeORM migrations remain active; legacy SQL migration and demo setup files have been removed. This fresh baseline targets new/reset databases; existing hosted databases require a reviewed transition before using it.
+
+Legacy monitoring routes are historical application code; the new migration baseline does not create or seed their tables. Current development uses underwriting mode.

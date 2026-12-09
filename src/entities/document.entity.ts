@@ -1,13 +1,70 @@
-import { Entity, Column, PrimaryColumn } from "typeorm";
+import {
+  Entity,
+  Index,
+  Column,
+  PrimaryColumn,
+  Check,
+  Unique,
+  ForeignKey,
+} from "typeorm";
+
+import { ApplicationEntity } from "@src/entities/application.entity";
+import { OrganizationEntity } from "@src/entities/organization.entity";
 
 import type { DocumentType, DocumentStatus } from "@models/document.model";
 
-@Entity({ name: "documents", schema: "underwriting", synchronize: false })
+@Entity({ name: "documents", schema: "underwriting" })
+@Check(
+  "documents_byte_size_check",
+  "(((byte_size >= 1) AND (byte_size <= 20971520)))",
+)
+@Check(
+  "documents_check",
+  "(((status = 'stored'::text) = (stored_at IS NOT NULL)))",
+)
+@Check(
+  "documents_check1",
+  "((((kind = 'policy'::text) AND (application_id IS NULL) AND (document_type = 'policy'::text) AND (policy_key IS NOT NULL) AND (policy_version IS NOT NULL) AND (product_code IS NOT NULL) AND (media_type = 'application/pdf'::text)) OR ((kind = 'borrower'::text) AND (application_id IS NOT NULL) AND (policy_key IS NULL) AND (policy_version IS NULL) AND (product_code IS NULL))))",
+)
+@Check(
+  "documents_kind_check",
+  "((kind = ANY (ARRAY['policy'::text, 'borrower'::text])))",
+)
+@Check(
+  "documents_media_type_check",
+  "((media_type = ANY (ARRAY['application/pdf'::text, 'image/png'::text, 'image/jpeg'::text, 'text/csv'::text])))",
+)
+@Unique("documents_object_key_key", ["objectKey"])
+@ForeignKey(
+  () => ApplicationEntity,
+  ["organizationId", "applicationId"],
+  ["organizationId", "id"],
+  { name: "documents_organization_id_application_id_fkey" },
+)
+@Unique("documents_organization_id_created_by_request_key_key", [
+  "organizationId",
+  "createdBy",
+  "requestKey",
+])
+@ForeignKey(() => OrganizationEntity, ["organizationId"], ["id"], {
+  name: "documents_organization_id_fkey",
+})
+@Check("documents_sha256_check", "((sha256 ~ '^[a-f0-9]{64}$'::text))")
+@Check(
+  "documents_status_check",
+  "((status = ANY (ARRAY['awaiting_upload'::text, 'stored'::text])))",
+)
+@Index("document_duplicates", { synchronize: false })
+@Index("document_listing", { synchronize: false })
 export class DocumentEntity {
-  @PrimaryColumn({ type: "uuid", name: "organization_id" })
+  @PrimaryColumn({
+    type: "uuid",
+    name: "organization_id",
+    primaryKeyConstraintName: "documents_pkey",
+  })
   organizationId: string;
 
-  @PrimaryColumn({ type: "uuid" })
+  @PrimaryColumn({ type: "uuid", primaryKeyConstraintName: "documents_pkey" })
   id: string;
 
   @Column({ type: "text", name: "kind" })

@@ -8,6 +8,39 @@ config({
   quiet: true,
 });
 const schema = yup.object({
+  TEXTRACT_ENABLED: yup.boolean().default(false),
+  TEXTRACT_MAX_ANALYSIS_AGE_SECONDS: yup
+    .number()
+    .integer()
+    .min(60)
+    .max(86400)
+    .default(3600),
+  TEXTRACT_POLL_DELAY_MS: yup
+    .number()
+    .integer()
+    .min(100)
+    .max(60000)
+    .default(5000),
+  TEXTRACT_MAX_GET_CALLS: yup.number().integer().min(1).max(2000).default(240),
+  TEXTRACT_MAX_RESULT_PAGES: yup
+    .number()
+    .integer()
+    .min(1)
+    .max(500)
+    .default(200),
+  TEXTRACT_MAX_DOCUMENT_PAGES: yup
+    .number()
+    .integer()
+    .min(1)
+    .max(1000)
+    .default(100),
+  TEXTRACT_MIN_TEXT_CONFIDENCE: yup.number().min(0).max(100).default(90),
+  TEXTRACT_MIN_CRITICAL_VALUE_CONFIDENCE: yup
+    .number()
+    .min(0)
+    .max(100)
+    .default(98),
+  TEXTRACT_MIN_TABLE_CONFIDENCE: yup.number().min(0).max(100).default(95),
   S3_PRESIGNED_UPLOAD_EXPIRY_SECONDS: yup
     .number()
     .integer()
@@ -85,6 +118,16 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env) => {
     .trim()
     .replace(/^(['"])(.*)\1$/, "$2");
   return {
+    textractEnabled: settings.TEXTRACT_ENABLED,
+    textractMaxAnalysisAgeSeconds: settings.TEXTRACT_MAX_ANALYSIS_AGE_SECONDS,
+    textractPollDelayMs: settings.TEXTRACT_POLL_DELAY_MS,
+    textractMaxGetCalls: settings.TEXTRACT_MAX_GET_CALLS,
+    textractMaxResultPages: settings.TEXTRACT_MAX_RESULT_PAGES,
+    textractMaxDocumentPages: settings.TEXTRACT_MAX_DOCUMENT_PAGES,
+    textractMinTextConfidence: settings.TEXTRACT_MIN_TEXT_CONFIDENCE,
+    textractMinCriticalValueConfidence:
+      settings.TEXTRACT_MIN_CRITICAL_VALUE_CONFIDENCE,
+    textractMinTableConfidence: settings.TEXTRACT_MIN_TABLE_CONFIDENCE,
     jobQueuePrefix: settings.JOB_QUEUE_PREFIX,
     redisUrl: settings.REDIS_URL,
     policyQueueName: settings.POLICY_QUEUE_NAME,

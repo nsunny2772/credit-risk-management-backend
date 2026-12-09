@@ -1,11 +1,53 @@
-import { Entity, Column, PrimaryColumn } from "typeorm";
+import {
+  Entity,
+  Index,
+  Column,
+  PrimaryColumn,
+  Check,
+  Unique,
+  ForeignKey,
+} from "typeorm";
 
-@Entity({ name: "policy_versions", schema: "underwriting", synchronize: false })
+import { OrganizationEntity } from "@src/entities/organization.entity";
+
+@Entity({ name: "policy_versions", schema: "underwriting" })
+@Check(
+  "policy_versions_check",
+  "(((effective_to IS NULL) OR (effective_to >= effective_from)))",
+)
+@Check(
+  "policy_versions_check1",
+  "(((status <> 'approved'::text) OR ((approved_by IS NOT NULL) AND (approved_at IS NOT NULL) AND (effective_from IS NOT NULL))))",
+)
+@ForeignKey(() => OrganizationEntity, ["organizationId"], ["id"], {
+  name: "policy_versions_organization_id_fkey",
+})
+@Unique("policy_versions_organization_id_policy_key_version_key", [
+  "organizationId",
+  "policyKey",
+  "version",
+])
+@Check(
+  "policy_versions_original_sha256_check",
+  "((original_sha256 ~ '^[a-f0-9]{64}$'::text))",
+)
+@Check(
+  "policy_versions_status_check",
+  "((status = ANY (ARRAY['draft'::text, 'approved'::text, 'retired'::text])))",
+)
+@Index("tenant_policy_filters", { synchronize: false })
 export class PolicyVersionEntity {
-  @PrimaryColumn({ type: "uuid", name: "organization_id" })
+  @PrimaryColumn({
+    type: "uuid",
+    name: "organization_id",
+    primaryKeyConstraintName: "policy_versions_pkey",
+  })
   organizationId: string;
 
-  @PrimaryColumn({ type: "uuid" })
+  @PrimaryColumn({
+    type: "uuid",
+    primaryKeyConstraintName: "policy_versions_pkey",
+  })
   id: string;
 
   @Column({ type: "text", name: "policy_key" })

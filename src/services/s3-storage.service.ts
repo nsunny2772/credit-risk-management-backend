@@ -12,6 +12,7 @@ import type {
   UploadObjectInput,
   S3StorageDependencies,
   ReadObjectInput,
+  WriteObjectInput,
   DownloadObjectInput,
 } from "@src/types/storage.types";
 import { AppError } from "@utils/app-error";
@@ -170,6 +171,47 @@ const createS3Storage = ({
         body.destroy();
     }
   };
+  const writeObject = async ({
+    key,
+    body,
+    byteSize,
+    contentType,
+    sha256,
+    metadata,
+  }: WriteObjectInput) => {
+    const store = requireClient();
+    try {
+      await store.send(
+        new PutObjectCommand({
+          Bucket: config.s3Bucket,
+          Key: key,
+          Body: body,
+          ContentLength: byteSize,
+          ContentType: contentType,
+          ChecksumSHA256: Buffer.from(sha256, "hex").toString("base64"),
+          Metadata: { ...metadata, sha256 },
+          IfNoneMatch: "*",
+        }),
+        { abortSignal: AbortSignal.timeout(15000) },
+      );
+    } catch (error) {
+      if (
+        error &&
+        typeof error === "object" &&
+        "$metadata" in error &&
+        (error.$metadata as { httpStatusCode?: number }).httpStatusCode === 412
+      ) {
+        const existing = await getObjectMetadata(key);
+        if (
+          existing?.byteSize === byteSize &&
+          existing.contentType === contentType &&
+          existing.metadata.sha256 === sha256
+        )
+          return;
+      }
+      throw unavailable();
+    }
+  };
   const deleteObject = async (key: string) => {
     const store = requireClient();
     try {
@@ -190,6 +232,7 @@ const createS3Storage = ({
     objectExists,
     deleteObject,
     readObject,
+    writeObject,
   };
 };
 export default createS3Storage;
