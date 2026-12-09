@@ -2,6 +2,7 @@ import { appendFile } from "node:fs/promises";
 
 import pg from "pg";
 
+import { uploadDocuments } from "@migrations/upload-documents";
 import { underwriting } from "@migrations/underwriting";
 import { underwritingPolicies } from "@migrations/underwriting-policies";
 
@@ -21,6 +22,7 @@ await client.connect();
 try {
   await client.query(underwriting);
   await client.query(underwritingPolicies);
+  await client.query(uploadDocuments);
   for (const role of ["underwriting_ci_runtime", "underwriting_ci_fixture"]) {
     await client.query(
       `CREATE ROLE ${role} LOGIN PASSWORD 'synthetic-ci-only' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE`,
@@ -30,10 +32,13 @@ try {
     );
   }
   await client.query(
-    "GRANT INSERT ON underwriting.organizations,underwriting.memberships,underwriting.applications,underwriting.audit_events TO underwriting_ci_runtime",
+    "GRANT INSERT ON underwriting.organizations,underwriting.memberships,underwriting.applications,underwriting.audit_events,underwriting.documents TO underwriting_ci_runtime",
   );
   await client.query(
     "GRANT INSERT ON ALL TABLES IN SCHEMA underwriting TO underwriting_ci_fixture",
+  );
+  await client.query(
+    "GRANT UPDATE (status,stored_at) ON underwriting.documents TO underwriting_ci_runtime",
   );
   const runtime = new URL(connectionString);
   runtime.username = "underwriting_ci_runtime";

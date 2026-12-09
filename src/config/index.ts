@@ -46,6 +46,8 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env) => {
     .trim()
     .replace(/^(['"])(.*)\1$/, "$2");
   return {
+    s3Region: (env.AWS_REGION ?? env.AWS_DEFAULT_REGION ?? "").trim(),
+    s3Bucket: (env.S3_BUCKET ?? "").trim(),
     embeddingUrl: (env.EMBEDDING_URL ?? "http://127.0.0.1:8081").trim(),
     embeddingApiKey: (env.EMBEDDING_API_KEY ?? "").trim(),
     embeddingRevision: (env.EMBEDDING_REVISION ?? "").trim(),
