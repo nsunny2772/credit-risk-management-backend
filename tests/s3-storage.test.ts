@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { Readable } from "node:stream";
 
 import { S3Client } from "@aws-sdk/client-s3";
@@ -33,9 +34,13 @@ describe("generic S3 presigning with an explicit SDK transport double", () => {
                 "content-length": "42",
                 "content-type": "application/pdf",
                 "x-amz-meta-documentid": document,
-                "x-amz-checksum-sha256": "fixture-checksum",
+                "x-amz-checksum-sha256": createHash("sha256")
+                  .update(Buffer.alloc(42))
+                  .digest("base64"),
               },
-              body: Readable.from([]),
+              body: Readable.from(
+                request.method === "GET" ? [Buffer.alloc(42)] : [],
+              ),
             },
           };
         },
@@ -90,8 +95,10 @@ describe("generic S3 presigning with an explicit SDK transport double", () => {
         download.searchParams.get("response-content-disposition")!,
         /^attachment/,
       );
+      const bytes = await store.readObject({ key, maxBytes: 42 });
+      assert.equal(bytes.length, 42);
       await store.deleteObject(key);
-      assert.deepEqual(operations, ["HEAD", "HEAD", "DELETE"]);
+      assert.deepEqual(operations, ["HEAD", "HEAD", "GET", "DELETE"]);
     } finally {
       client.destroy();
     }

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 
 import { v4 as uuid, v5 as policyId } from "uuid";
 
+import { registerDocumentProcessing } from "@repositories/processing.repository";
 import { DocumentStatus, DocumentType } from "@models/document.model";
 import type { DatabaseSession } from "@connection/database";
 import type {
@@ -30,7 +31,7 @@ const readRoles: OrganizationRole[] = [
   "reviewer",
   "viewer",
 ];
-const columns = `organization_id AS "organizationId",id,kind AS "type",application_id AS "applicationId",document_type AS "documentType",title,policy_key AS "policyKey",policy_version AS "policyVersion",product_code AS "productCode",file_name AS "fileName",media_type AS "mediaType",byte_size AS "byteSize",sha256,object_key AS "objectKey",storage_namespace AS "storageNamespace",status,created_by AS "createdBy",created_at AS "createdAt",stored_at AS "storedAt"`;
+const columns = `organization_id AS "organizationId",id,kind AS "type",application_id AS "applicationId",document_type AS "documentType",title,policy_key AS "policyKey",policy_version AS "policyVersion",product_code AS "productCode",file_name AS "fileName",media_type AS "mediaType",byte_size AS "byteSize",sha256,object_key AS "objectKey",storage_namespace AS "storageNamespace",status,created_by AS "createdBy",created_at AS "createdAt",stored_at AS "storedAt",coalesce((SELECT p.status FROM underwriting.document_processing p WHERE p.organization_id=underwriting.documents.organization_id AND p.document_id=underwriting.documents.id),'not_started') AS "processingStatus"`;
 const createDocumentRepository = (database: AppDatabase) => {
   const tenants = createTenantService(database);
   const writeRoles = (type: DocumentType): OrganizationRole[] =>
@@ -278,7 +279,10 @@ const createDocumentRepository = (database: AppDatabase) => {
             "FORBIDDEN",
             "You cannot upload this document",
           );
-        if (document.status === DocumentStatus.STORED) return document;
+        if (document.status === DocumentStatus.STORED) {
+          await registerDocumentProcessing({ db, document });
+          return document;
+        }
         const result = await db.query<DocumentRecord>(
           `UPDATE underwriting.documents SET status='stored',stored_at=now() WHERE organization_id=$1 AND id=$2 AND status='awaiting_upload' RETURNING ${columns}`,
           [organizationId, id],
@@ -313,6 +317,7 @@ const createDocumentRepository = (database: AppDatabase) => {
             ],
           );
         }
+        await registerDocumentProcessing({ db, document: result.rows[0]! });
         await audit({ db, actor, action: "document_original_stored", id });
         return result.rows[0]!;
       },

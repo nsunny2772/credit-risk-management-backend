@@ -1,7 +1,7 @@
 import { Router } from "express";
 
-import { loadConfig, type Config } from "@config";
-import type { AppDatabase } from "@repositories/borrower.repository";
+import { loadConfig } from "@config";
+import type { RoutesInput } from "@src/types/routes.types";
 import { createUnderwritingRoutes } from "@routes/underwriting.routes";
 import { createAssessmentRoutes } from "@routes/assessment.routes";
 import { createBorrowerRoutes } from "@routes/borrower.routes";
@@ -13,10 +13,11 @@ import { createWorkbenchRoutes } from "@routes/workbench.routes";
 import { createHealthRoutes } from "@routes/health.routes";
 import { createInvestigationRoutes } from "@routes/investigation.routes";
 
-export const createRoutes = (
-  database: AppDatabase,
-  config: Config = loadConfig(),
-) => {
+export const createRoutes = ({
+  database,
+  config = loadConfig(),
+  producer,
+}: RoutesInput) => {
   const router = Router();
   router.use("/health", createHealthRoutes(database));
   router.get("/api/platform", (_request, response) =>
@@ -30,7 +31,10 @@ export const createRoutes = (
     }),
   );
   if (config.applicationMode === "underwriting") {
-    router.use("/api/underwriting", createUnderwritingRoutes(database, config));
+    router.use(
+      "/api/underwriting",
+      createUnderwritingRoutes({ database, config, producer }),
+    );
     return router;
   }
   router.use("/api", createBorrowerRoutes(database));

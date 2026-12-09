@@ -1,7 +1,7 @@
 import type createDocumentService from "@services/documentService/document.service";
 import type { DocumentRecord } from "@models/document.model";
 import type { DocumentRepository } from "@repositories/document.repository";
-import type { ObjectStorageService } from "@services/object-storage.service";
+import type { ObjectStorageService } from "@src/types/storage.types";
 
 export interface DocumentServiceDependencies {
   repository: DocumentRepository;

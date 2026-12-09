@@ -9,7 +9,7 @@ import { createDatabase } from "@connection/database";
 import { errorHandler } from "@middlewares/error-handler";
 import createApplicationRepository from "@repositories/application.repository";
 import { createUnderwritingRoutes } from "@routes/underwriting.routes";
-import type { ObjectMetadata } from "@services/object-storage.service";
+import type { ObjectMetadata } from "@src/types/storage.types";
 import type { DocumentStorage } from "@services/s3-storage.service";
 import { withServer } from "@tests/http-test-server";
 
@@ -72,6 +72,7 @@ const url = process.env.UNDERWRITING_TEST_DATABASE_URL;
         },
         getObjectMetadata: async (key) => objects.get(key),
         objectExists: async (key) => objects.has(key),
+        readObject: async () => body,
         deleteObject: async (key) => {
           objects.delete(key);
         },
@@ -86,13 +87,17 @@ const url = process.env.UNDERWRITING_TEST_DATABASE_URL;
       const app = express();
       app.use(express.json());
       app.use(
-        createUnderwritingRoutes(
+        createUnderwritingRoutes({
           database,
-          loadConfig({}),
-          async (authorization) =>
+          config: loadConfig({}),
+          verify: async (authorization) =>
             authorization === "Bearer foreign" ? foreign : user,
           storage,
-        ),
+          producer: {
+            enqueuePolicyDocument: async () => undefined,
+            close: async () => undefined,
+          },
+        }),
       );
       app.use(errorHandler);
       try {

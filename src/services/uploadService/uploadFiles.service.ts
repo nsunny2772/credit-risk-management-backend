@@ -25,8 +25,20 @@ const {
 const createUploadService = ({
   repository,
   storage,
+  producer,
+  processingRepository,
 }: UploadServiceDependencies) => {
   const logger = createLogger(LogLevel.INFO);
+  const enqueueDocument = async ({
+    identity,
+    organizationId,
+    id,
+  }: DocumentSelection) => {
+    const context = { identity, organizationId, documentId: id };
+    const payload = await processingRepository.getPayload(context);
+    await producer.enqueuePolicyDocument(payload);
+    await processingRepository.markQueued(context);
+  };
   const initializeUpload = async ({
     identity,
     organizationId,
@@ -67,8 +79,17 @@ const createUploadService = ({
       const { code, message } = STORAGE_MISMATCH;
       throwError(503, code, message);
     }
-    if (status === DocumentStatus.STORED)
-      return { ...publicDocument(document), upload: null };
+    if (status === DocumentStatus.STORED) {
+      await repository.complete({ identity, organizationId, id });
+      await enqueueDocument({ identity, organizationId, id });
+      const currentDocument = await repository.find({
+        identity,
+        organizationId,
+        id,
+      });
+      const result = publicDocument(currentDocument);
+      return { ...result, upload: null };
+    }
     let exists = false;
     try {
       exists = await storage.objectExists(objectKey);
@@ -89,7 +110,17 @@ const createUploadService = ({
         organizationId,
         id,
       });
-      const uploadedDocument = publicDocument(completedDocument);
+      await enqueueDocument({
+        identity,
+        organizationId,
+        id: completedDocument.id,
+      });
+      const currentDocument = await repository.find({
+        identity,
+        organizationId,
+        id: completedDocument.id,
+      });
+      const uploadedDocument = publicDocument(currentDocument);
       return { ...uploadedDocument, upload: null };
     }
     const upload = await storage.createPresignedUploadUrl({
@@ -135,7 +166,14 @@ const createUploadService = ({
       s3Key: document.objectKey,
       status: DocumentUploadStatus.UPLOADED,
     });
-    return publicDocument(stored);
+    await enqueueDocument({ identity, organizationId, id: stored.id });
+    const currentDocument = await repository.find({
+      identity,
+      organizationId,
+      id: stored.id,
+    });
+    const result = publicDocument(currentDocument);
+    return result;
   };
   return { initializeUpload, completeUpload };
 };

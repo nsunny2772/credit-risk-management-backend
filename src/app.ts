@@ -1,5 +1,7 @@
 import express from "express";
 
+import createJobProducer from "@src/queues/background.queue";
+
 import type { AppDatabase } from "@repositories/borrower.repository";
 import { createRoutes } from "@routes";
 import { errorHandler } from "@middlewares/error-handler";
@@ -20,7 +22,9 @@ export const createApp = ({
   app.use(createRequestLogger(createLogger(config.logLevel)));
   registerSecurity(app, config);
   app.use(express.json({ limit: "64kb" }));
-  app.use(createRoutes(database, config));
+  const producer = createJobProducer({ config });
+  app.locals.closeBackgroundJobs = producer.close;
+  app.use(createRoutes({ database, config, producer }));
   app.use((_request, response) =>
     response.status(404).json({
       error: { code: "NOT_FOUND", message: "Route not found" },

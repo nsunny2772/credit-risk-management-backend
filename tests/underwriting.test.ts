@@ -75,9 +75,11 @@ describe("underwriting authentication and boundaries", () => {
     const app = express();
     app.use(express.json());
     app.use(
-      createUnderwritingRoutes(unavailable, loadConfig({}), async () => ({
-        subject: "verified-user",
-      })),
+      createUnderwritingRoutes({
+        database: unavailable,
+        config: loadConfig({}),
+        verify: async () => ({ subject: "verified-user" }),
+      }),
     );
     app.use(errorHandler);
     await withServer(app, async (base) => {

@@ -7,21 +7,20 @@ import {
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
-import type { Config } from "@config";
 import type {
   ObjectStorageService,
   UploadObjectInput,
-} from "@services/object-storage.service";
+  S3StorageDependencies,
+  ReadObjectInput,
+  DownloadObjectInput,
+} from "@src/types/storage.types";
 import { AppError } from "@utils/app-error";
 
 export type DocumentStorage = ObjectStorageService;
 const createS3Storage = ({
   config,
   client: suppliedClient,
-}: {
-  config: Config;
-  client?: S3Client;
-}): ObjectStorageService => {
+}: S3StorageDependencies): ObjectStorageService => {
   const configured = Boolean(config.s3Region && config.s3Bucket);
   const namespace = `aws-s3/${config.s3Region}/${config.s3Bucket}`;
   const client =
@@ -121,10 +120,7 @@ const createS3Storage = ({
   const createPresignedDownloadUrl = async ({
     key,
     fileName,
-  }: {
-    key: string;
-    fileName: string;
-  }) => {
+  }: DownloadObjectInput) => {
     const store = requireClient();
     try {
       const url = await getSignedUrl(
@@ -147,6 +143,33 @@ const createS3Storage = ({
       throw unavailable();
     }
   };
+  const readObject = async ({ key, maxBytes }: ReadObjectInput) => {
+    const store = requireClient();
+    let body;
+    try {
+      const response = await store.send(
+        new GetObjectCommand({ Bucket: config.s3Bucket, Key: key }),
+        { abortSignal: AbortSignal.timeout(30000) },
+      );
+      body = response.Body;
+      if (!body || (response.ContentLength ?? maxBytes + 1) > maxBytes)
+        throw new Error("Invalid object size");
+      const chunks: Buffer[] = [];
+      let bytes = 0;
+      for await (const chunk of body as AsyncIterable<Uint8Array>) {
+        bytes += chunk.length;
+        if (bytes > maxBytes) throw new Error("Object exceeds reserved size");
+        chunks.push(Buffer.from(chunk));
+      }
+      const result = Buffer.concat(chunks);
+      return result;
+    } catch {
+      throw unavailable();
+    } finally {
+      if (body && "destroy" in body && typeof body.destroy === "function")
+        body.destroy();
+    }
+  };
   const deleteObject = async (key: string) => {
     const store = requireClient();
     try {
@@ -166,6 +189,7 @@ const createS3Storage = ({
     getObjectMetadata,
     objectExists,
     deleteObject,
+    readObject,
   };
 };
 export default createS3Storage;
