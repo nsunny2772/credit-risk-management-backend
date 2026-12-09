@@ -1,25 +1,22 @@
 import { Router } from "express";
 import { z } from "zod";
 
-import type { Config } from "@config";
 import createApplicationController from "@controllers/application.controller";
 import createApplicationRepository from "@repositories/application.repository";
-import type { AppDatabase } from "@repositories/borrower.repository";
 import createTenantPolicyRepository from "@repositories/tenant-policy.repository";
 import createEmbeddingService from "@services/embedding.service";
-import createIdentityService, {
-  type VerifyIdentity,
-} from "@services/identity.service";
+import createIdentityService from "@services/identity.service";
+import type { UnderwritingRoutesInput } from "@src/types/routes.types";
 import { createDocumentUploadRoutes } from "@routes/document-upload.routes";
-import type { ObjectStorageService } from "@services/object-storage.service";
 import { AppError } from "@utils/app-error";
 
-export const createUnderwritingRoutes = (
-  database: AppDatabase,
-  config: Config,
-  verify: VerifyIdentity = createIdentityService(config),
-  storage?: ObjectStorageService,
-) => {
+export const createUnderwritingRoutes = ({
+  database,
+  config,
+  verify = createIdentityService(config),
+  storage,
+  producer,
+}: UnderwritingRoutesInput) => {
   const router = Router();
   const controller = createApplicationController(
     createApplicationRepository(database),
@@ -85,7 +82,7 @@ export const createUnderwritingRoutes = (
   );
   router.use(
     "/organizations/:organizationId/documents",
-    createDocumentUploadRoutes({ database, config, storage }),
+    createDocumentUploadRoutes({ database, config, storage, producer }),
   );
   return router;
 };

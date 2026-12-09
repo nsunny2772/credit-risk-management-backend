@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import type { ProcessingStatus } from "@consts/job.constants";
 import type { Identity } from "@models/underwriting.model";
 
 export enum DocumentType {
@@ -103,6 +104,7 @@ export interface DocumentRecord {
   createdAt: string;
   storedAt: string | null;
   createdBy: string;
+  processingStatus?: ProcessingStatus | "not_started";
 }
 export const publicDocument = (row: DocumentRecord) => ({
   id: row.id,
@@ -124,7 +126,7 @@ export const publicDocument = (row: DocumentRecord) => ({
   policyVersionId: row.type === DocumentType.POLICY ? row.id : null,
   createdAt: row.createdAt,
   storedAt: row.storedAt,
-  processingStatus: "not_started" as const,
+  processingStatus: row.processingStatus ?? "not_started",
 });
 
 export interface DocumentContext {

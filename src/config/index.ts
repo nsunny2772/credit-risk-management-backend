@@ -20,6 +20,33 @@ const schema = yup.object({
     .min(30)
     .max(300)
     .default(60),
+  REDIS_URL: yup
+    .string()
+    .test("redis-url", "Invalid Redis URL", (value) => {
+      if (!value) return true;
+      try {
+        const url = new URL(value);
+        return (
+          ["redis:", "rediss:"].includes(url.protocol) &&
+          /^\/\d*$/.test(url.pathname || "/")
+        );
+      } catch {
+        return false;
+      }
+    })
+    .default(""),
+  POLICY_QUEUE_NAME: yup
+    .string()
+    .matches(/^[a-zA-Z][a-zA-Z0-9_-]{0,99}$/)
+    .default("document-processing"),
+  JOB_QUEUE_PREFIX: yup
+    .string()
+    .matches(/^[a-zA-Z][a-zA-Z0-9_-]{0,99}$/)
+    .default("credit-risk-underwriting"),
+  WORKER_CONCURRENCY: yup.number().integer().min(1).max(10).default(2),
+  WORKER_HEALTH_PORT: yup.number().integer().min(1).max(65535).default(3002),
+  JOB_MAX_ATTEMPTS: yup.number().integer().min(1).max(10).default(3),
+  JOB_BACKOFF_MS: yup.number().integer().min(100).max(60000).default(1000),
   APPLICATION_MODE: yup
     .string()
     .oneOf(["underwriting", "legacy_demo"])
@@ -58,6 +85,13 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env) => {
     .trim()
     .replace(/^(['"])(.*)\1$/, "$2");
   return {
+    jobQueuePrefix: settings.JOB_QUEUE_PREFIX,
+    redisUrl: settings.REDIS_URL,
+    policyQueueName: settings.POLICY_QUEUE_NAME,
+    workerConcurrency: settings.WORKER_CONCURRENCY,
+    workerHealthPort: settings.WORKER_HEALTH_PORT,
+    jobMaxAttempts: settings.JOB_MAX_ATTEMPTS,
+    jobBackoffMs: settings.JOB_BACKOFF_MS,
     s3Region: (env.AWS_REGION ?? env.AWS_DEFAULT_REGION ?? "").trim(),
     s3Bucket: (env.S3_DOCUMENT_BUCKET ?? env.S3_BUCKET ?? "").trim(),
     s3UploadExpirySeconds: settings.S3_PRESIGNED_UPLOAD_EXPIRY_SECONDS,

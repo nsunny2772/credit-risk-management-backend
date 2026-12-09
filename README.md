@@ -44,3 +44,9 @@ This is the tenant/application/retrieval foundation, not the complete expanded p
 ## Direct document uploads
 
 Reusable presigned PUT/GET storage, tenant-prefixed key builders and verified completion are implemented for policy PDFs. File bytes travel directly from the browser to private S3. Existing borrower originals remain readable; new borrower uploads are deferred. No OCR, workers or RAG are introduced by this feature. Live AWS acceptance is pending configuration.
+
+## Background worker
+
+The reusable BullMQ worker runs separately from the API using the same backend package. Use local Redis via `REDIS_URL=redis://127.0.0.1:6379/0`; the default `JOB_QUEUE_PREFIX=credit-risk-underwriting` isolates queue keys. Apply migration 012 and restricted processing-table grants with the migration owner. Start with `npm run worker:dev`, or build and use `npm run worker:start`. Worker health is served on `WORKER_HEALTH_PORT` (default 3002).
+
+Verified policy upload completion automatically enqueues `PROCESS_POLICY_DOCUMENT`. The worker retrieves trusted metadata and the original S3 bytes, validates integrity and records processing status. In this phase, `PROCESSED` means accessibility/integrity verified—not parsed, OCR-extracted or approved. Jobs carry identifiers only and use deterministic IDs with bounded retries. If Redis enqueue is missed after the database commit, retry completion; an automatic outbox recovery mechanism is not implemented yet. Real S3 acceptance remains pending AWS configuration.

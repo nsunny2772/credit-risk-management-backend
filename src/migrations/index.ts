@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { config } from "dotenv";
 import pg from "pg";
 
+import { documentProcessing } from "@migrations/document-processing";
 import { assessmentHistory } from "@migrations/assessment-history";
 import { policySearch } from "@migrations/policy-search";
 import { investigationRuns } from "@migrations/investigation-runs";
@@ -53,6 +54,7 @@ const run = async () => {
         ["009", underwriting],
         ["010", underwritingPolicies],
         ["011", uploadDocuments],
+        ["012", documentProcessing],
       ]) {
         const checksum = createHash("sha256").update(sql!).digest("hex");
         const existing = await client.query(

@@ -1,0 +1,40 @@
+export enum JobType {
+  PROCESS_POLICY_DOCUMENT = "PROCESS_POLICY_DOCUMENT",
+}
+export enum ProcessingStatus {
+  UPLOADED = "UPLOADED",
+  QUEUED = "QUEUED",
+  PROCESSING = "PROCESSING",
+  PROCESSED = "PROCESSED",
+  FAILED = "FAILED",
+}
+export enum JobErrorCategory {
+  INVALID_PAYLOAD = "INVALID_PAYLOAD",
+  INVALID_DOCUMENT = "INVALID_DOCUMENT",
+  STORAGE_UNAVAILABLE = "STORAGE_UNAVAILABLE",
+  INFRASTRUCTURE_UNAVAILABLE = "INFRASTRUCTURE_UNAVAILABLE",
+}
+export const JOB_ERRORS = {
+  DOCUMENT_BYTES_MISMATCH: {
+    code: "INVALID_DOCUMENT",
+    message: "Document bytes do not match the uploaded original",
+  },
+  QUEUE_NOT_CONFIGURED: {
+    code: "QUEUE_NOT_CONFIGURED",
+    message:
+      "Background processing is not configured; retry upload completion after setup",
+  },
+  QUEUE_UNAVAILABLE: {
+    code: "QUEUE_UNAVAILABLE",
+    message:
+      "The upload is saved but processing could not be queued; retry completion shortly",
+  },
+  INVALID_DOCUMENT: {
+    code: "INVALID_DOCUMENT",
+    message: "Document is not eligible for this processing job",
+  },
+  INVALID_PAYLOAD: {
+    code: "INVALID_PAYLOAD",
+    message: "Invalid background job payload",
+  },
+} as const;

@@ -1,29 +1,31 @@
 import { Router } from "express";
 import { z } from "zod";
 
-import type { Config } from "@config";
 import createDocumentUploadController from "@controllers/document-upload.controller";
+import createProcessingRepository from "@repositories/processing.repository";
+import createJobProducer from "@src/queues/background.queue";
+import type { DocumentRoutesInput } from "@src/types/routes.types";
 import createDocumentRepository from "@repositories/document.repository";
-import type { AppDatabase } from "@repositories/borrower.repository";
 import createDocumentService from "@services/documentService/document.service";
 import createUploadService from "@services/uploadService/uploadFiles.service";
 import createS3Storage from "@services/s3-storage.service";
-import type { ObjectStorageService } from "@services/object-storage.service";
 import { AppError } from "@utils/app-error";
 
 export const createDocumentUploadRoutes = ({
   database,
   config,
   storage = createS3Storage({ config }),
-}: {
-  database: AppDatabase;
-  config: Config;
-  storage?: ObjectStorageService;
-}) => {
+  producer = createJobProducer({ config }),
+}: DocumentRoutesInput) => {
   const router = Router({ mergeParams: true });
   const repository = createDocumentRepository(database);
   const controller = createDocumentUploadController({
-    uploadService: createUploadService({ repository, storage }),
+    uploadService: createUploadService({
+      repository,
+      storage,
+      producer,
+      processingRepository: createProcessingRepository({ database }),
+    }),
     documentService: createDocumentService({ repository, storage }),
   });
   router.param("documentId", (_request, _response, next, id: string) => {
