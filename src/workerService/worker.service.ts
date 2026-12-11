@@ -12,6 +12,7 @@ import {
   borrowerExtractionJobSchema,
   borrowerExtractionJobId,
 } from "@src/jobs/borrowerExtraction.job";
+import createLocalPolicyIndexingService from "@services/localPolicyIndexing.service";
 import createPolicyEmbeddingProvider from "@services/policyEmbeddingService/provider.service";
 import createPolicyEmbeddingProcessing from "@services/policyEmbeddingService/processing.service";
 import createPolicyEmbeddingRepository from "@repositories/policyEmbedding.repository";
@@ -71,10 +72,17 @@ const createWorkerService = ({
   });
   const producer = createJobProducer({ config, logger });
   const embeddings = createPolicyEmbeddingRepository({ database });
+  const embeddingProvider = createPolicyEmbeddingProvider({ config });
+  const localIndexing = createLocalPolicyIndexingService({
+    config,
+    repository: embeddings,
+    provider: embeddingProvider,
+    producer,
+  });
   const embeddingProcessor = createPolicyEmbeddingProcessing({
     config,
     repository: embeddings,
-    provider: createPolicyEmbeddingProvider({ config }),
+    provider: embeddingProvider,
     logger,
   });
   const borrowerProcessor = createBorrowerDocumentProcessingService({
@@ -170,6 +178,10 @@ const createWorkerService = ({
               chunkingVersion: chunkProcessor.version,
             });
             if (payload) await producer.enqueuePolicyChunks(payload);
+          }
+          if (chunkJob) {
+            const payload = policyChunkJobSchema.parse(job.data);
+            await localIndexing.index(payload);
           }
           logger.info("background_job", {
             ...context,

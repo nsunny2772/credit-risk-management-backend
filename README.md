@@ -198,7 +198,7 @@ Production readiness is not accepted yet: cloud permissions/budgets, retained ac
 
 Set `TEXTRACT_ACCESS_KEY_ID`, `TEXTRACT_SECRET_ACCESS_KEY` and optional `TEXTRACT_SESSION_TOKEN` in ignored `.env`. These apply only to Textract; S3 retains its own credential pair. Empty dedicated settings use the standard AWS profile/role chain; partial pairs fail startup validation. Enable extraction explicitly with `TEXTRACT_ENABLED=true`.
 
-The Textract IAM user needs StartDocumentAnalysis/GetDocumentAnalysis in the bucket region and GetObject on the private source prefix; see `config/textract-policy.example.json`. The supplied user reached Textract but its source-object read returned AccessDenied403. Extraction acceptance remains pending source access and a real document. No further live checks are planned.
+The Textract IAM user needs StartDocumentAnalysis/GetDocumentAnalysis in the bucket region and GetObject on the private source prefix; see `config/textract-policy.example.json`. The initial source-object read returned AccessDenied403; the user has since updated IAM permissions. Those updated permissions have not been exercised. Extraction acceptance remains pending a real document. No further live checks are planned.
 
 ## Titan policy embeddings
 
@@ -219,3 +219,9 @@ Grant `bedrock:InvokeModel` on `arn:aws:bedrock:us-east-1::foundation-model/amaz
 For the desktop app, enable `LOCAL_WORKSPACE_ENABLED=true` with `HOST=127.0.0.1`, `TRUST_PROXY_HOPS=0` and a loopback `CORS_ORIGIN`. Production or non-loopback configurations fail startup when enabled. The mode is disabled by default; other deployments retain JWT verification.
 
 GET `/api/underwriting/workspace` resolves or creates one workspace on first use. Local requests use an explicitly unverified operator label. Socket, Host and Origin checks limit access to the configured local frontend, and organization paths are restricted to the resolved workspace. Organization selection/registration endpoints are unavailable in this mode. Database role, RLS and independent-review checks remain. This mode cannot establish independent reviewer identity. No requests, tests or database changes have been run to exercise this flow.
+
+### Local policy indexing
+
+In local workspace mode, structurally validated completed chunks are accepted for technical indexing and queued for embeddings automatically. The audit reason explicitly distinguishes technical acceptance from policy approval. Extraction review failures and chunk validation failures still stop this path. The normal non-local acceptance workflow is unchanged.
+
+Embedding preparation/queue IDs are idempotent, so a failed enqueue can be retried through the chunk job without rerunning Textract. This does not approve or activate a policy; approved-source retrieval and independent-review restrictions remain. No documents, workers or model calls have been exercised.
