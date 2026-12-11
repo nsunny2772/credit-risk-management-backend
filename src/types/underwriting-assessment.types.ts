@@ -59,6 +59,7 @@ export interface UnderwritingAssessmentApiDependencies extends UnderwritingAsses
   producer?: JobProducer;
 }
 export interface UnderwritingAgentInput {
+  assessmentId: string;
   agent: AssessmentAgentRole;
   tools: ReturnType<typeof createAssessmentTools>;
   model: string;

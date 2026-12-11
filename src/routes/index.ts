@@ -1,5 +1,6 @@
 import { Router } from "express";
 
+import { createDependencyHealthRoutes } from "@routes/dependency-health.routes";
 import { loadConfig } from "@config";
 import type { RoutesInput } from "@src/types/routes.types";
 import { createUnderwritingRoutes } from "@routes/underwriting.routes";
@@ -19,6 +20,10 @@ export const createRoutes = ({
 }: RoutesInput) => {
   const router = Router();
   router.use("/health", createHealthRoutes(database));
+  router.use(
+    "/health/dependencies",
+    createDependencyHealthRoutes({ database, producer }),
+  );
   router.get("/api/platform", (_request, response) =>
     response.json({
       mode: config.applicationMode,

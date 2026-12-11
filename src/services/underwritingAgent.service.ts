@@ -11,6 +11,7 @@ import { AssessmentToolName as Tool } from "@constants/assessment-tools.constant
 import { underwritingAgentResultSchema } from "@models/underwriting-assessment.model";
 import type { UnderwritingAgentInput } from "@src/types/underwriting-assessment.types";
 import type { Config } from "@config";
+import { createLogger } from "@utils/logger";
 import { throwError } from "@utils/throw-error";
 
 const createToolSchema = (name: Tool): ToolInputSchema => {
@@ -45,11 +46,17 @@ const createToolSchema = (name: Tool): ToolInputSchema => {
   };
 };
 const createUnderwritingAgent = (config: Config) => {
+  const logger = createLogger(config.logLevel);
   const client = new BedrockRuntimeClient({
     region: config.s3Region || undefined,
     maxAttempts: 1,
   });
-  const execute = async ({ agent, tools, model }: UnderwritingAgentInput) => {
+  const execute = async ({
+    agent,
+    tools,
+    model,
+    assessmentId,
+  }: UnderwritingAgentInput) => {
     const known = new Map<string, string>();
     const required = new Set<string>();
     const messages: Message[] = [
@@ -65,6 +72,7 @@ const createUnderwritingAgent = (config: Config) => {
     const signal = AbortSignal.timeout(180000);
     let contextBytes = 0;
     for (let turn = 0; turn < 8; turn += 1) {
+      const started = performance.now();
       const response = await client.send(
         new ConverseCommand({
           modelId: model,
@@ -83,6 +91,17 @@ const createUnderwritingAgent = (config: Config) => {
         }),
         { abortSignal: signal },
       );
+      logger.info("assessment_model_usage", {
+        assessmentId,
+        agent,
+        turn,
+        model,
+        inputTokens: response.usage?.inputTokens ?? null,
+        outputTokens: response.usage?.outputTokens ?? null,
+        totalTokens: response.usage?.totalTokens ?? null,
+        durationMs: Math.round(performance.now() - started),
+        stopReason: response.stopReason,
+      });
       const content = response.output?.message?.content ?? [];
       const uses = content.flatMap((block) =>
         block.toolUse ? [block.toolUse] : [],

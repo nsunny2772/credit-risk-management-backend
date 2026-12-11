@@ -41,9 +41,10 @@ export const readReviewSnapshot = async ({
   });
   if (!assessment || !application)
     throwError(404, "ASSESSMENT_NOT_FOUND", "Assessment not found");
-  const policy = await manager
-    .getRepository(PolicyVersionEntity)
-    .findOneBy({ organizationId, id: assessment.policyVersionId });
+  const policy = await manager.getRepository(PolicyVersionEntity).findOne({
+    where: { organizationId, id: assessment.policyVersionId },
+    lock: { mode: "pessimistic_read" },
+  });
   const metric = assessment.metricRunId
     ? await manager.getRepository(FinancialMetricRunEntity).findOneBy({
         organizationId,

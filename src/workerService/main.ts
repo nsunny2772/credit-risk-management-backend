@@ -1,6 +1,7 @@
 import express from "express";
 
 import { createWorkerHealthRoutes } from "@routes/worker-health.routes";
+import { WORKER_SHUTDOWN_TIMEOUT_MS } from "@constants/runtime.constants";
 import { loadConfig } from "@config";
 import { createDatabase } from "@connection/database";
 import createS3Storage from "@services/s3-storage.service";
@@ -20,7 +21,7 @@ let stopping = false;
 const shutdown = async () => {
   if (stopping) return;
   stopping = true;
-  const timeout = setTimeout(() => process.exit(1), 45000);
+  const timeout = setTimeout(() => process.exit(1), WORKER_SHUTDOWN_TIMEOUT_MS);
   timeout.unref();
   server.close();
   try {

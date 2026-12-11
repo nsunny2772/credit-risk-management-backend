@@ -2,6 +2,10 @@ import type { ConnectionOptions } from "bullmq";
 import type { Logger } from "winston";
 
 import type { BorrowerExtractionJob } from "@src/types/borrower-extraction.types";
+import type {
+  QueueInspectionInput,
+  QueueInspection,
+} from "@src/types/operations.types";
 import type { AssessmentJob } from "@src/types/underwriting-assessment.types";
 import type { EmbeddingJob } from "@src/types/policy-embedding.types";
 import type { ChunkJob } from "@src/types/chunking.types";
@@ -27,6 +31,8 @@ export interface ProcessPolicyDocumentJob {
   documentId: string;
 }
 export interface JobProducer {
+  ready?: () => Promise<boolean>;
+  inspect?: (input: QueueInspectionInput) => Promise<QueueInspection>;
   enqueueAssessment?: (payload: AssessmentJob) => Promise<void>;
   enqueueBorrowerExtraction?: (payload: BorrowerExtractionJob) => Promise<void>;
   enqueuePolicyEmbeddings?: (payload: EmbeddingJob) => Promise<void>;

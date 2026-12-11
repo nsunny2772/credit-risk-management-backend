@@ -1,5 +1,10 @@
 import { Queue } from "bullmq";
+import { z } from "zod";
 
+import type {
+  QueueInspectionInput,
+  QueueInspection,
+} from "@src/types/operations.types";
 import type { AssessmentJob } from "@src/types/underwriting-assessment.types";
 import {
   assessmentJobSchema,
@@ -147,10 +152,51 @@ const createJobProducer = ({
       throwError(503, code, message);
     }
   };
+  const ready = async () => {
+    if (!queue) return false;
+    try {
+      const client = await queue.getBackend().client;
+      if (client.status !== "ready") return false;
+      await client.hget(queue.toKey("meta"), "opts.maxLenEvents");
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const inspect = async ({
+    organizationId,
+    state,
+  }: QueueInspectionInput): Promise<QueueInspection> => {
+    if (!queue) {
+      const { code, message } = QUEUE_NOT_CONFIGURED;
+      throwError(503, code, message);
+    }
+    const records = await queue.getJobs([state], 0, 99, false);
+    const jobs = records
+      .filter(
+        (job) =>
+          z.object({ tenantId: z.literal(organizationId) }).safeParse(job.data)
+            .success,
+      )
+      .map((job) => ({
+        id: job.id ?? "",
+        type: job.name,
+        state,
+        attempts: job.attemptsMade,
+        errorCode: job.failedReason
+          ? /^[A-Z][A-Z0-9_]{0,100}$/.test(job.failedReason)
+            ? job.failedReason
+            : "JOB_FAILED"
+          : null,
+      }));
+    return { jobs, sampled: true, scanned: records.length };
+  };
   const close = async () => {
     await queue?.close();
   };
   return {
+    ready,
+    inspect,
     enqueueAssessment,
     enqueueBorrowerExtraction,
     enqueuePolicyDocument,

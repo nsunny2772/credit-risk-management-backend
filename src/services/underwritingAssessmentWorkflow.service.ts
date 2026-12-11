@@ -67,6 +67,7 @@ const createUnderwritingAssessmentWorkflow = ({
           agent,
           tools,
           model: record.model,
+          assessmentId: record.id,
         });
         await repository.checkpoint({ payload, agent, token, result });
       } catch {

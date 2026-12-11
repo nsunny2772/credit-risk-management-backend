@@ -36,6 +36,7 @@ const createPolicyRetrievalRepository = ({
 }: PolicyRetrievalDependencies): PolicyRetrievalService => {
   const tenants = createTenantService(database);
   const search: PolicyRetrievalService["search"] = async (input) => {
+    const started = performance.now();
     const parsed = schema.safeParse(input);
     if (!parsed.success) {
       const { code, message } = INVALID;
@@ -121,6 +122,7 @@ const createPolicyRetrievalRepository = ({
             profile: provider.profile.id,
             resultCount: passages.rows.length,
             topK,
+            durationMs: Math.round(performance.now() - started),
           },
         });
         return { profile: provider.profile.id, passages: passages.rows };
