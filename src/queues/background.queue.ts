@@ -1,5 +1,11 @@
 import { Queue } from "bullmq";
 
+import type { BorrowerExtractionJob } from "@src/types/borrower-extraction.types";
+import {
+  borrowerExtractionJobSchema,
+  borrowerExtractionJobId,
+} from "@src/jobs/borrowerExtraction.job";
+
 import {
   policyChunkJobSchema,
   policyChunkJobId,
@@ -29,19 +35,21 @@ const createJobProducer = ({
   logger = createLogger(config.logLevel),
 }: JobProducerDependencies): ChunkJobProducer => {
   const queue = config.redisUrl
-    ? new Queue<ProcessPolicyDocumentJob | ChunkJob | EmbeddingJob>(
-        config.policyQueueName,
-        {
-          prefix: config.jobQueuePrefix,
-          connection: createRedisConnection({ url: config.redisUrl }),
-          defaultJobOptions: {
-            attempts: config.jobMaxAttempts,
-            backoff: { type: "exponential", delay: config.jobBackoffMs },
-            removeOnComplete: false,
-            removeOnFail: false,
-          },
+    ? new Queue<
+        | ProcessPolicyDocumentJob
+        | ChunkJob
+        | EmbeddingJob
+        | BorrowerExtractionJob
+      >(config.policyQueueName, {
+        prefix: config.jobQueuePrefix,
+        connection: createRedisConnection({ url: config.redisUrl }),
+        defaultJobOptions: {
+          attempts: config.jobMaxAttempts,
+          backoff: { type: "exponential", delay: config.jobBackoffMs },
+          removeOnComplete: false,
+          removeOnFail: false,
         },
-      )
+      })
     : undefined;
   queue?.on("error", () =>
     logger.error("background_queue", {
@@ -98,10 +106,29 @@ const createJobProducer = ({
       throwError(503, code, message);
     }
   };
+  const enqueueBorrowerExtraction = async (input: BorrowerExtractionJob) => {
+    if (!queue) {
+      const { code, message } = QUEUE_NOT_CONFIGURED;
+      throwError(503, code, message);
+    }
+    const payload = borrowerExtractionJobSchema.parse(input);
+    const jobId = borrowerExtractionJobId(payload);
+    try {
+      const existing = await queue.getJob(jobId);
+      if (existing && (await existing.getState()) === "failed")
+        await existing.retry("failed", { resetAttemptsMade: true });
+      else
+        await queue.add(JobType.PROCESS_BORROWER_DOCUMENT, payload, { jobId });
+    } catch {
+      const { code, message } = QUEUE_UNAVAILABLE;
+      throwError(503, code, message);
+    }
+  };
   const close = async () => {
     await queue?.close();
   };
   return {
+    enqueueBorrowerExtraction,
     enqueuePolicyDocument,
     enqueuePolicyChunks,
     enqueuePolicyEmbeddings,

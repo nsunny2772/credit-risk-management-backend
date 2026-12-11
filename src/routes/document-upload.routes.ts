@@ -1,6 +1,9 @@
 import { Router } from "express";
 import { z } from "zod";
 
+import createBorrowerExtractionController from "@controllers/borrower-extraction.controller";
+import createBorrowerExtractionRepository from "@repositories/borrowerExtraction.repository";
+import createBorrowerExtractionApi from "@services/documentService/borrowerExtractionApi.service";
 import createPolicyEmbeddingController from "@controllers/policy-embedding.controller";
 import createPolicyEmbeddingApiService from "@services/policyEmbeddingService/api.service";
 import createPolicyEmbeddingProvider from "@services/policyEmbeddingService/provider.service";
@@ -71,6 +74,15 @@ export const createDocumentUploadRoutes = ({
       producer,
     }),
   );
+  const borrowerController = createBorrowerExtractionController(
+    createBorrowerExtractionApi({
+      repository: createBorrowerExtractionRepository({ database }),
+      producer,
+      storage,
+    }),
+  );
+  router.post("/:documentId/borrower-extraction", borrowerController.request);
+  router.get("/:documentId/borrower-extraction", borrowerController.inspect);
   router.post("/:documentId/chunks/accept", embeddingController.accept);
   router.post("/:documentId/embeddings", embeddingController.request);
   router.get("/:documentId/embeddings", embeddingController.inspect);

@@ -1,5 +1,11 @@
 import { Worker, UnrecoverableError, DelayedError } from "bullmq";
 
+import createBorrowerExtractionRepository from "@repositories/borrowerExtraction.repository";
+import createBorrowerDocumentProcessingService from "@services/documentService/borrowerDocumentProcessing.service";
+import {
+  borrowerExtractionJobSchema,
+  borrowerExtractionJobId,
+} from "@src/jobs/borrowerExtraction.job";
 import createPolicyEmbeddingProvider from "@services/policyEmbeddingService/provider.service";
 import createPolicyEmbeddingProcessing from "@services/policyEmbeddingService/processing.service";
 import createPolicyEmbeddingRepository from "@repositories/policyEmbedding.repository";
@@ -65,9 +71,33 @@ const createWorkerService = ({
     provider: createPolicyEmbeddingProvider({ config }),
     logger,
   });
+  const borrowerProcessor = createBorrowerDocumentProcessingService({
+    repository: createBorrowerExtractionRepository({ database }),
+    config,
+    storage,
+    textract: textract ?? createTextractService({ config }),
+  });
   const worker = new Worker(
     config.policyQueueName,
     async (job, token) => {
+      if (job.name === JobType.PROCESS_BORROWER_DOCUMENT) {
+        const payload = borrowerExtractionJobSchema.safeParse(job.data);
+        if (
+          !payload.success ||
+          job.id !== borrowerExtractionJobId(payload.data)
+        )
+          throw new UnrecoverableError(JobErrorCategory.INVALID_PAYLOAD);
+        try {
+          const result = await borrowerProcessor.process(payload.data);
+          return result;
+        } catch (error) {
+          if (error instanceof ProcessingDeferredError) {
+            await job.moveToDelayed(Date.now() + error.delayMs, token);
+            throw new DelayedError();
+          }
+          throw error;
+        }
+      }
       const embeddingJob = job.name === JobType.EMBED_POLICY_CHUNKS;
       const chunkJob = job.name === JobType.CHUNK_POLICY_DOCUMENT;
       const parsed = (

@@ -1,6 +1,7 @@
 import type { ConnectionOptions } from "bullmq";
 import type { Logger } from "winston";
 
+import type { BorrowerExtractionJob } from "@src/types/borrower-extraction.types";
 import type { EmbeddingJob } from "@src/types/policy-embedding.types";
 import type { ChunkJob } from "@src/types/chunking.types";
 import type {
@@ -25,6 +26,7 @@ export interface ProcessPolicyDocumentJob {
   documentId: string;
 }
 export interface JobProducer {
+  enqueueBorrowerExtraction?: (payload: BorrowerExtractionJob) => Promise<void>;
   enqueuePolicyEmbeddings?: (payload: EmbeddingJob) => Promise<void>;
   enqueuePolicyChunks?: (payload: ChunkJob) => Promise<void>;
   enqueuePolicyDocument: (input: ProcessPolicyDocumentJob) => Promise<void>;
