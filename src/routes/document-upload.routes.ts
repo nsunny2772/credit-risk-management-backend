@@ -1,6 +1,9 @@
 import { Router } from "express";
 import { z } from "zod";
 
+import createPolicyChunkRequestService from "@services/documentService/policyChunkRequest.service";
+import createPolicyChunkController from "@controllers/policy-chunk.controller";
+import createPolicyChunkRepository from "@repositories/policyChunk.repository";
 import createExtractionRepository from "@repositories/extraction.repository";
 import createPolicyExtractionController from "@controllers/policy-extraction.controller";
 import createDocumentUploadController from "@controllers/document-upload.controller";
@@ -47,6 +50,18 @@ export const createDocumentUploadRoutes = ({
   router.post("/", controller.reserve);
   router.post("/:documentId/complete", controller.complete);
   router.get("/:documentId/download", controller.download);
+  const chunks = createPolicyChunkRepository({ database });
+  const chunkController = createPolicyChunkController({
+    repository: chunks,
+    requests: createPolicyChunkRequestService({
+      config,
+      repository: chunks,
+      processing: createProcessingRepository({ database }),
+      producer,
+    }),
+  });
+  router.post("/:documentId/chunks", chunkController.request);
+  router.get("/:documentId/chunks", chunkController.list);
   router.get("/:documentId/extraction", extractionController.inspect);
   router.get("/:documentId/extraction/raw", extractionController.rawDownload);
   return router;

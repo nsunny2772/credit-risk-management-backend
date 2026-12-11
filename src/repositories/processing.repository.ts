@@ -8,6 +8,7 @@ import {
 } from "@constants/job.constants";
 import { DocumentStatus, DocumentType } from "@models/document.model";
 import { DocumentEntity } from "@src/entities/document.entity";
+import { PolicyExtractionEntity } from "@src/entities/policyExtraction.entity";
 import { PolicyVersionEntity } from "@src/entities/policyVersion.entity";
 import { ProcessingEntity } from "@src/entities/processing.entity";
 import { policyDocumentJobId } from "@src/jobs/policyDocument.job";
@@ -149,10 +150,24 @@ const createProcessingRepository = ({
           const { code, message } = INVALID_DOCUMENT;
           throwError(409, code, message);
         }
+        const savedExtraction = await manager
+          .getRepository(PolicyExtractionEntity)
+          .findOne({
+            where: {
+              organizationId: payload.tenantId,
+              documentId: payload.documentId,
+            },
+            order: { requestedAt: "DESC" },
+          });
+        if (savedExtraction?.normalizedKey && savedExtraction.quality)
+          return null;
         if (
-          [ProcessingStatus.PARSED, ProcessingStatus.REVIEW_REQUIRED].includes(
-            record.status,
-          )
+          [
+            ProcessingStatus.PARSED,
+            ProcessingStatus.CHUNKING,
+            ProcessingStatus.CHUNKED,
+            ProcessingStatus.REVIEW_REQUIRED,
+          ].includes(record.status)
         )
           return null;
         await processing.update(
@@ -192,7 +207,12 @@ const createProcessingRepository = ({
               documentId: payload.documentId,
               attemptToken: token,
               status: Not(
-                In([ProcessingStatus.PARSED, ProcessingStatus.REVIEW_REQUIRED]),
+                In([
+                  ProcessingStatus.PARSED,
+                  ProcessingStatus.CHUNKING,
+                  ProcessingStatus.CHUNKED,
+                  ProcessingStatus.REVIEW_REQUIRED,
+                ]),
               ),
             },
             {
@@ -222,6 +242,8 @@ const createProcessingRepository = ({
                 In([
                   ProcessingStatus.PROCESSED,
                   ProcessingStatus.PARSED,
+                  ProcessingStatus.CHUNKING,
+                  ProcessingStatus.CHUNKED,
                   ProcessingStatus.REVIEW_REQUIRED,
                   ProcessingStatus.FAILED,
                 ]),

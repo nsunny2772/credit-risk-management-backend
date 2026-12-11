@@ -1,6 +1,7 @@
 import type { ConnectionOptions } from "bullmq";
 import type { Logger } from "winston";
 
+import type { ChunkJob } from "@src/types/chunking.types";
 import type {
   ExtractionPipelineDependencies,
   TextractService,
@@ -23,6 +24,7 @@ export interface ProcessPolicyDocumentJob {
   documentId: string;
 }
 export interface JobProducer {
+  enqueuePolicyChunks?: (payload: ChunkJob) => Promise<void>;
   enqueuePolicyDocument: (input: ProcessPolicyDocumentJob) => Promise<void>;
   close: () => Promise<void>;
 }

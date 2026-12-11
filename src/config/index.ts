@@ -8,6 +8,9 @@ config({
   quiet: true,
 });
 const schema = yup.object({
+  CHUNK_TARGET_TOKENS: yup.number().integer().min(32).max(4000).default(500),
+  CHUNK_MAX_TOKENS: yup.number().integer().min(64).max(8000).default(800),
+  CHUNK_OVERLAP_TOKENS: yup.number().integer().min(0).max(500).default(75),
   TEXTRACT_ENABLED: yup.boolean().default(false),
   TEXTRACT_MAX_ANALYSIS_AGE_SECONDS: yup
     .number()
@@ -114,10 +117,18 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env) => {
   } catch {
     throw new Error("Invalid environment configuration");
   }
+  if (
+    settings.CHUNK_TARGET_TOKENS > settings.CHUNK_MAX_TOKENS ||
+    settings.CHUNK_OVERLAP_TOKENS >= settings.CHUNK_TARGET_TOKENS
+  )
+    throw new Error("Invalid chunk size configuration");
   const databaseUrl = (env.DATABASE_URL ?? "")
     .trim()
     .replace(/^(['"])(.*)\1$/, "$2");
   return {
+    chunkTargetTokens: settings.CHUNK_TARGET_TOKENS,
+    chunkMaxTokens: settings.CHUNK_MAX_TOKENS,
+    chunkOverlapTokens: settings.CHUNK_OVERLAP_TOKENS,
     textractEnabled: settings.TEXTRACT_ENABLED,
     textractMaxAnalysisAgeSeconds: settings.TEXTRACT_MAX_ANALYSIS_AGE_SECONDS,
     textractPollDelayMs: settings.TEXTRACT_POLL_DELAY_MS,

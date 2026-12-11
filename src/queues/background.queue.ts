@@ -1,5 +1,10 @@
 import { Queue } from "bullmq";
 
+import {
+  policyChunkJobSchema,
+  policyChunkJobId,
+} from "@src/jobs/policyChunk.job";
+import type { ChunkJob, ChunkJobProducer } from "@src/types/chunking.types";
 import { JobType, JOB_ERRORS } from "@constants/job.constants";
 import {
   policyDocumentJobId,
@@ -7,7 +12,6 @@ import {
 } from "@src/jobs/policyDocument.job";
 import type {
   JobProducerDependencies,
-  JobProducer,
   ProcessPolicyDocumentJob,
 } from "@src/types/job.types";
 import { createLogger } from "@utils/logger";
@@ -18,9 +22,9 @@ const { QUEUE_NOT_CONFIGURED, QUEUE_UNAVAILABLE } = JOB_ERRORS;
 const createJobProducer = ({
   config,
   logger = createLogger(config.logLevel),
-}: JobProducerDependencies): JobProducer => {
+}: JobProducerDependencies): ChunkJobProducer => {
   const queue = config.redisUrl
-    ? new Queue<ProcessPolicyDocumentJob>(config.policyQueueName, {
+    ? new Queue<ProcessPolicyDocumentJob | ChunkJob>(config.policyQueueName, {
         prefix: config.jobQueuePrefix,
         connection: createRedisConnection({ url: config.redisUrl }),
         defaultJobOptions: {
@@ -52,9 +56,26 @@ const createJobProducer = ({
       throwError(503, code, message);
     }
   };
+  const enqueuePolicyChunks = async (input: ChunkJob) => {
+    if (!queue) {
+      const { code, message } = QUEUE_NOT_CONFIGURED;
+      throwError(503, code, message);
+    }
+    const payload = policyChunkJobSchema.parse(input);
+    try {
+      const jobId = policyChunkJobId(payload);
+      const existing = await queue.getJob(jobId);
+      if (existing && (await existing.getState()) === "failed")
+        await existing.retry("failed", { resetAttemptsMade: true });
+      else await queue.add(JobType.CHUNK_POLICY_DOCUMENT, payload, { jobId });
+    } catch {
+      const { code, message } = QUEUE_UNAVAILABLE;
+      throwError(503, code, message);
+    }
+  };
   const close = async () => {
     await queue?.close();
   };
-  return { enqueuePolicyDocument, close };
+  return { enqueuePolicyDocument, enqueuePolicyChunks, close };
 };
 export default createJobProducer;
