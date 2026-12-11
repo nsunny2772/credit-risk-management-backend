@@ -6,22 +6,31 @@ import {
 } from "@aws-sdk/client-bedrock-runtime";
 import { z } from "zod";
 
-import { ASSESSMENT_PROMPT } from "@constants/underwriting-assessment.constants";
+import {
+  ASSESSMENT_PROMPT,
+  NOVA_LLM_MODEL,
+} from "@constants/underwriting-assessment.constants";
 import { AssessmentToolName as Tool } from "@constants/assessment-tools.constants";
 import { underwritingAgentResultSchema } from "@models/underwriting-assessment.model";
-import type { UnderwritingAgentInput } from "@src/types/underwriting-assessment.types";
+import type {
+  UnderwritingAgentInput,
+  AssessmentToolSchemaInput,
+} from "@src/types/underwriting-assessment.types";
 import type { Config } from "@config";
 import { createLogger } from "@utils/logger";
 import { throwError } from "@utils/throw-error";
 
-const createToolSchema = (name: Tool): ToolInputSchema => {
+const createToolSchema = ({
+  name,
+  model,
+}: AssessmentToolSchemaInput): ToolInputSchema => {
   if (name === Tool.POLICY_SEARCH)
     return {
       json: {
         type: "object",
         properties: { query: { type: "string", maxLength: 2000 } },
         required: ["query"],
-        additionalProperties: false,
+        ...(model === NOVA_LLM_MODEL ? {} : { additionalProperties: false }),
       },
     };
   if (name === Tool.POLICY_SOURCE)
@@ -30,7 +39,7 @@ const createToolSchema = (name: Tool): ToolInputSchema => {
         type: "object",
         properties: { chunkId: { type: "string" } },
         required: ["chunkId"],
-        additionalProperties: false,
+        ...(model === NOVA_LLM_MODEL ? {} : { additionalProperties: false }),
       },
     };
   if (name === Tool.EVIDENCE)
@@ -38,17 +47,22 @@ const createToolSchema = (name: Tool): ToolInputSchema => {
       json: {
         type: "object",
         properties: { after: { type: "string" } },
-        additionalProperties: false,
+        ...(model === NOVA_LLM_MODEL ? {} : { additionalProperties: false }),
       },
     };
   return {
-    json: { type: "object", properties: {}, additionalProperties: false },
+    json: {
+      type: "object",
+      properties: {},
+      ...(model === NOVA_LLM_MODEL ? {} : { additionalProperties: false }),
+    },
   };
 };
 const createUnderwritingAgent = (config: Config) => {
   const logger = createLogger(config.logLevel);
   const client = new BedrockRuntimeClient({
     region: config.s3Region || undefined,
+    credentials: config.bedrockCredentials,
     maxAttempts: 1,
   });
   const execute = async ({
@@ -84,7 +98,7 @@ const createUnderwritingAgent = (config: Config) => {
               toolSpec: {
                 name,
                 description: `Read-only ${name}; tenant/application/policy context is fixed by the server`,
-                inputSchema: createToolSchema(name),
+                inputSchema: createToolSchema({ name, model }),
               },
             })),
           },

@@ -207,3 +207,9 @@ For Amazon Bedrock, select `POLICY_EMBEDDING_PROVIDER=bedrock`, `POLICY_EMBEDDIN
 Document chunks and retrieval queries use the same Titan model and L2-normalized vectors. Titan accepts one text per invocation; batches execute sequentially with a shared 45-second deadline and no automatic SDK retry. Existing vector validation and immutable profile filtering remain. Prior Cohere vectors must be re-embedded under the Titan profile before Titan queries can retrieve those documents. No embedding calls or document processing have been run for this change.
 
 Grant the Bedrock IAM user `bedrock:InvokeModel` on `arn:aws:bedrock:us-east-1::foundation-model/amazon.titan-embed-text-v2:0`. This does not grant access to generation models.
+
+## Nova language model
+
+Policy answers and the four assessment agents use `amazon.nova-micro-v1:0` when configured through `BEDROCK_POLICY_MODEL_ID` and `BEDROCK_ASSESSMENT_MODEL_ID`. Both clients use the dedicated Bedrock credential settings, separate from S3 and Textract. Explicit enable flags remain off in the example. Nova tool schemas omit unsupported top-level `additionalProperties`; server tool argument validation and permissions remain unchanged.
+
+Grant `bedrock:InvokeModel` on `arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-micro-v1:0` in addition to the Titan embedding resource. No inference calls or tests have been run for this configuration; account model access remains unverified.

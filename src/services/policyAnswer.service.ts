@@ -50,6 +50,7 @@ const createPolicyAnswerProvider = ({
   );
   const client = new BedrockRuntimeClient({
     region: config.s3Region || undefined,
+    credentials: config.bedrockCredentials,
     maxAttempts: 1,
   });
   const answer: PolicyAnswerProvider["answer"] = async ({
