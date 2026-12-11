@@ -8,8 +8,14 @@ config({
   quiet: true,
 });
 const schema = yup.object({
+  BEDROCK_ACCESS_KEY_ID: yup.string().trim().default(""),
+  BEDROCK_SECRET_ACCESS_KEY: yup.string().trim().default(""),
+  BEDROCK_SESSION_TOKEN: yup.string().trim().default(""),
   POLICY_EMBEDDING_ENABLED: yup.boolean().default(false),
-  POLICY_EMBEDDING_PROVIDER: yup.string().oneOf(["", "cohere"]).default(""),
+  POLICY_EMBEDDING_PROVIDER: yup
+    .string()
+    .oneOf(["", "cohere", "bedrock"])
+    .default(""),
   POLICY_EMBEDDING_MODEL: yup.string().trim().max(200).default(""),
   POLICY_EMBEDDING_VERSION: yup.string().trim().max(200).default(""),
   POLICY_EMBEDDING_DIMENSIONS: yup
@@ -189,6 +195,28 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env) => {
         sessionToken: TEXTRACT_SESSION_TOKEN || undefined,
       }
     : undefined;
+  const {
+    BEDROCK_ACCESS_KEY_ID,
+    BEDROCK_SECRET_ACCESS_KEY,
+    BEDROCK_SESSION_TOKEN,
+  } = settings;
+  const hasBedrockCredentials = Boolean(
+    BEDROCK_ACCESS_KEY_ID && BEDROCK_SECRET_ACCESS_KEY,
+  );
+  if (
+    Boolean(BEDROCK_ACCESS_KEY_ID) !== Boolean(BEDROCK_SECRET_ACCESS_KEY) ||
+    (BEDROCK_SESSION_TOKEN && !hasBedrockCredentials)
+  )
+    throw new Error(
+      "BEDROCK_ACCESS_KEY_ID and BEDROCK_SECRET_ACCESS_KEY must be configured together",
+    );
+  const bedrockCredentials = hasBedrockCredentials
+    ? {
+        accessKeyId: BEDROCK_ACCESS_KEY_ID,
+        secretAccessKey: BEDROCK_SECRET_ACCESS_KEY,
+        sessionToken: BEDROCK_SESSION_TOKEN || undefined,
+      }
+    : undefined;
   const databaseUrl = (env.DATABASE_URL ?? "")
     .trim()
     .replace(/^(['"])(.*)\1$/, "$2");
@@ -201,6 +229,7 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env) => {
     policyEmbeddingBatchSize: settings.POLICY_EMBEDDING_BATCH_SIZE,
     policyEmbeddingMaxChunks: settings.POLICY_EMBEDDING_MAX_CHUNKS,
     policyEmbeddingBatchDelayMs: settings.POLICY_EMBEDDING_BATCH_DELAY_MS,
+    bedrockCredentials,
     cohereApiKey: (env.COHERE_API_KEY ?? "").trim(),
     chunkTargetTokens: settings.CHUNK_TARGET_TOKENS,
     chunkMaxTokens: settings.CHUNK_MAX_TOKENS,

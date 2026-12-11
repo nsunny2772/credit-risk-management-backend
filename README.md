@@ -199,3 +199,11 @@ Production readiness is not accepted yet: cloud permissions/budgets, retained ac
 Set `TEXTRACT_ACCESS_KEY_ID`, `TEXTRACT_SECRET_ACCESS_KEY` and optional `TEXTRACT_SESSION_TOKEN` in ignored `.env`. These apply only to Textract; S3 retains its own credential pair. Empty dedicated settings use the standard AWS profile/role chain; partial pairs fail startup validation. Enable extraction explicitly with `TEXTRACT_ENABLED=true`.
 
 The Textract IAM user needs StartDocumentAnalysis/GetDocumentAnalysis in the bucket region and GetObject on the private source prefix; see `config/textract-policy.example.json`. The supplied user reached Textract but its source-object read returned AccessDenied403. Extraction acceptance remains pending source access and a real document. No further live checks are planned.
+
+## Titan policy embeddings
+
+For Amazon Bedrock, select `POLICY_EMBEDDING_PROVIDER=bedrock`, `POLICY_EMBEDDING_MODEL=amazon.titan-embed-text-v2:0`, `POLICY_EMBEDDING_VERSION=amazon.titan-embed-text-v2:0` and `POLICY_EMBEDDING_DIMENSIONS=1024`. Enable explicitly with `POLICY_EMBEDDING_ENABLED=true`. Put `BEDROCK_ACCESS_KEY_ID`, `BEDROCK_SECRET_ACCESS_KEY` and optional `BEDROCK_SESSION_TOKEN` only in ignored `.env`; these are passed to the embedding client independently of S3/Textract. Blank credentials retain IAM role/profile support.
+
+Document chunks and retrieval queries use the same Titan model and L2-normalized vectors. Titan accepts one text per invocation; batches execute sequentially with a shared 45-second deadline and no automatic SDK retry. Existing vector validation and immutable profile filtering remain. Prior Cohere vectors must be re-embedded under the Titan profile before Titan queries can retrieve those documents. No embedding calls or document processing have been run for this change.
+
+Grant the Bedrock IAM user `bedrock:InvokeModel` on `arn:aws:bedrock:us-east-1::foundation-model/amazon.titan-embed-text-v2:0`. This does not grant access to generation models.

@@ -41,3 +41,6 @@ export const EMBEDDING_ERRORS = {
     message: "The embedding run is not available",
   },
 } as const;
+
+export const TITAN_EMBEDDING_MODEL = "amazon.titan-embed-text-v2:0";
+export const TITAN_EMBEDDING_DIMENSIONS = [256, 512, 1024] as const;

@@ -1,3 +1,4 @@
+import type { BedrockRuntimeClient } from "@aws-sdk/client-bedrock-runtime";
 import type { EntityManager } from "typeorm";
 import type { Logger } from "winston";
 
@@ -29,6 +30,7 @@ export interface PolicyEmbeddingProvider {
 export interface PolicyEmbeddingProviderDependencies {
   config: Config;
   request?: typeof fetch;
+  bedrockClient?: BedrockRuntimeClient;
 }
 export interface EmbeddingSelection extends DocumentSelection {
   chunkRunId: string;
