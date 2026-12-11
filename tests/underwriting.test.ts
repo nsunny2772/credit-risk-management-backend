@@ -43,8 +43,8 @@ describe("underwriting authentication and boundaries", () => {
       keys: [{ ...(await exportJWK(publicKey)), kid: "test", alg: "EdDSA" }],
     });
     const config = loadConfig({
-      NEON_AUTH_ISSUER: "https://auth.example.test",
-      NEON_AUTH_AUDIENCE: "underwriting",
+      AUTH_ISSUER: "https://auth.example.test",
+      AUTH_AUDIENCE: "underwriting",
     });
     const sign = (issuer: string, expired = false) =>
       new SignJWT({ role: "owner", organizationId: "forged" })

@@ -34,5 +34,5 @@
       "@tests/*": ["./tests/*.ts"]
     }
   },
-  "include": ["src", "tests", "neon.ts"]
+  "include": ["src", "tests"]
 }
