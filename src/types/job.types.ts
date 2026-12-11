@@ -1,6 +1,7 @@
 import type { ConnectionOptions } from "bullmq";
 import type { Logger } from "winston";
 
+import type { EmbeddingJob } from "@src/types/policy-embedding.types";
 import type { ChunkJob } from "@src/types/chunking.types";
 import type {
   ExtractionPipelineDependencies,
@@ -24,6 +25,7 @@ export interface ProcessPolicyDocumentJob {
   documentId: string;
 }
 export interface JobProducer {
+  enqueuePolicyEmbeddings?: (payload: EmbeddingJob) => Promise<void>;
   enqueuePolicyChunks?: (payload: ChunkJob) => Promise<void>;
   enqueuePolicyDocument: (input: ProcessPolicyDocumentJob) => Promise<void>;
   close: () => Promise<void>;

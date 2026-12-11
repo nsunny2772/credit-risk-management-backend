@@ -1,6 +1,10 @@
 import { Router } from "express";
 import { z } from "zod";
 
+import createPolicyEmbeddingController from "@controllers/policy-embedding.controller";
+import createPolicyEmbeddingApiService from "@services/policyEmbeddingService/api.service";
+import createPolicyEmbeddingProvider from "@services/policyEmbeddingService/provider.service";
+import createPolicyEmbeddingRepository from "@repositories/policyEmbedding.repository";
 import createPolicyChunkRequestService from "@services/documentService/policyChunkRequest.service";
 import createPolicyChunkController from "@controllers/policy-chunk.controller";
 import createPolicyChunkRepository from "@repositories/policyChunk.repository";
@@ -60,6 +64,16 @@ export const createDocumentUploadRoutes = ({
       producer,
     }),
   });
+  const embeddingController = createPolicyEmbeddingController(
+    createPolicyEmbeddingApiService({
+      repository: createPolicyEmbeddingRepository({ database }),
+      provider: createPolicyEmbeddingProvider({ config }),
+      producer,
+    }),
+  );
+  router.post("/:documentId/chunks/accept", embeddingController.accept);
+  router.post("/:documentId/embeddings", embeddingController.request);
+  router.get("/:documentId/embeddings", embeddingController.inspect);
   router.post("/:documentId/chunks", chunkController.request);
   router.get("/:documentId/chunks", chunkController.list);
   router.get("/:documentId/extraction", extractionController.inspect);

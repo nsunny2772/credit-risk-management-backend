@@ -5,6 +5,11 @@ import {
   policyChunkJobId,
 } from "@src/jobs/policyChunk.job";
 import type { ChunkJob, ChunkJobProducer } from "@src/types/chunking.types";
+import {
+  policyEmbeddingJobId,
+  policyEmbeddingJobSchema,
+} from "@src/jobs/policyEmbedding.job";
+import type { EmbeddingJob } from "@src/types/policy-embedding.types";
 import { JobType, JOB_ERRORS } from "@constants/job.constants";
 import {
   policyDocumentJobId,
@@ -24,16 +29,19 @@ const createJobProducer = ({
   logger = createLogger(config.logLevel),
 }: JobProducerDependencies): ChunkJobProducer => {
   const queue = config.redisUrl
-    ? new Queue<ProcessPolicyDocumentJob | ChunkJob>(config.policyQueueName, {
-        prefix: config.jobQueuePrefix,
-        connection: createRedisConnection({ url: config.redisUrl }),
-        defaultJobOptions: {
-          attempts: config.jobMaxAttempts,
-          backoff: { type: "exponential", delay: config.jobBackoffMs },
-          removeOnComplete: false,
-          removeOnFail: false,
+    ? new Queue<ProcessPolicyDocumentJob | ChunkJob | EmbeddingJob>(
+        config.policyQueueName,
+        {
+          prefix: config.jobQueuePrefix,
+          connection: createRedisConnection({ url: config.redisUrl }),
+          defaultJobOptions: {
+            attempts: config.jobMaxAttempts,
+            backoff: { type: "exponential", delay: config.jobBackoffMs },
+            removeOnComplete: false,
+            removeOnFail: false,
+          },
         },
-      })
+      )
     : undefined;
   queue?.on("error", () =>
     logger.error("background_queue", {
@@ -73,9 +81,31 @@ const createJobProducer = ({
       throwError(503, code, message);
     }
   };
+  const enqueuePolicyEmbeddings = async (input: EmbeddingJob) => {
+    if (!queue) {
+      const { code, message } = QUEUE_NOT_CONFIGURED;
+      throwError(503, code, message);
+    }
+    const payload = policyEmbeddingJobSchema.parse(input);
+    const jobId = policyEmbeddingJobId(payload);
+    try {
+      const existing = await queue.getJob(jobId);
+      if (existing && (await existing.getState()) === "failed")
+        await existing.retry("failed", { resetAttemptsMade: true });
+      else await queue.add(JobType.EMBED_POLICY_CHUNKS, payload, { jobId });
+    } catch {
+      const { code, message } = QUEUE_UNAVAILABLE;
+      throwError(503, code, message);
+    }
+  };
   const close = async () => {
     await queue?.close();
   };
-  return { enqueuePolicyDocument, enqueuePolicyChunks, close };
+  return {
+    enqueuePolicyDocument,
+    enqueuePolicyChunks,
+    enqueuePolicyEmbeddings,
+    close,
+  };
 };
 export default createJobProducer;

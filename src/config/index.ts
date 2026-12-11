@@ -8,6 +8,29 @@ config({
   quiet: true,
 });
 const schema = yup.object({
+  POLICY_EMBEDDING_ENABLED: yup.boolean().default(false),
+  POLICY_EMBEDDING_PROVIDER: yup.string().oneOf(["", "cohere"]).default(""),
+  POLICY_EMBEDDING_MODEL: yup.string().trim().max(200).default(""),
+  POLICY_EMBEDDING_VERSION: yup.string().trim().max(200).default(""),
+  POLICY_EMBEDDING_DIMENSIONS: yup
+    .number()
+    .integer()
+    .min(1)
+    .max(4096)
+    .default(1024),
+  POLICY_EMBEDDING_BATCH_SIZE: yup.number().integer().min(1).max(32).default(8),
+  POLICY_EMBEDDING_MAX_CHUNKS: yup
+    .number()
+    .integer()
+    .min(1)
+    .max(10000)
+    .default(2000),
+  POLICY_EMBEDDING_BATCH_DELAY_MS: yup
+    .number()
+    .integer()
+    .min(100)
+    .max(60000)
+    .default(1000),
   CHUNK_TARGET_TOKENS: yup.number().integer().min(32).max(4000).default(500),
   CHUNK_MAX_TOKENS: yup.number().integer().min(64).max(8000).default(800),
   CHUNK_OVERLAP_TOKENS: yup.number().integer().min(0).max(500).default(75),
@@ -126,6 +149,15 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env) => {
     .trim()
     .replace(/^(['"])(.*)\1$/, "$2");
   return {
+    policyEmbeddingEnabled: settings.POLICY_EMBEDDING_ENABLED,
+    policyEmbeddingProvider: settings.POLICY_EMBEDDING_PROVIDER,
+    policyEmbeddingModel: settings.POLICY_EMBEDDING_MODEL,
+    policyEmbeddingVersion: settings.POLICY_EMBEDDING_VERSION,
+    policyEmbeddingDimensions: settings.POLICY_EMBEDDING_DIMENSIONS,
+    policyEmbeddingBatchSize: settings.POLICY_EMBEDDING_BATCH_SIZE,
+    policyEmbeddingMaxChunks: settings.POLICY_EMBEDDING_MAX_CHUNKS,
+    policyEmbeddingBatchDelayMs: settings.POLICY_EMBEDDING_BATCH_DELAY_MS,
+    cohereApiKey: (env.COHERE_API_KEY ?? "").trim(),
     chunkTargetTokens: settings.CHUNK_TARGET_TOKENS,
     chunkMaxTokens: settings.CHUNK_MAX_TOKENS,
     chunkOverlapTokens: settings.CHUNK_OVERLAP_TOKENS,

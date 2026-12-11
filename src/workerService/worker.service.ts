@@ -1,5 +1,14 @@
 import { Worker, UnrecoverableError, DelayedError } from "bullmq";
 
+import createPolicyEmbeddingProvider from "@services/policyEmbeddingService/provider.service";
+import createPolicyEmbeddingProcessing from "@services/policyEmbeddingService/processing.service";
+import createPolicyEmbeddingRepository from "@repositories/policyEmbedding.repository";
+import { EMBEDDING_ERRORS } from "@constants/policy-embedding.constants";
+import {
+  policyEmbeddingJobId,
+  policyEmbeddingJobSchema,
+} from "@src/jobs/policyEmbedding.job";
+
 import {
   policyChunkJobId,
   policyChunkJobSchema,
@@ -49,12 +58,24 @@ const createWorkerService = ({
     logger,
   });
   const producer = createJobProducer({ config, logger });
+  const embeddings = createPolicyEmbeddingRepository({ database });
+  const embeddingProcessor = createPolicyEmbeddingProcessing({
+    config,
+    repository: embeddings,
+    provider: createPolicyEmbeddingProvider({ config }),
+    logger,
+  });
   const worker = new Worker(
     config.policyQueueName,
     async (job, token) => {
+      const embeddingJob = job.name === JobType.EMBED_POLICY_CHUNKS;
       const chunkJob = job.name === JobType.CHUNK_POLICY_DOCUMENT;
       const parsed = (
-        chunkJob ? policyChunkJobSchema : policyDocumentJobSchema
+        embeddingJob
+          ? policyEmbeddingJobSchema
+          : chunkJob
+            ? policyChunkJobSchema
+            : policyDocumentJobSchema
       ).safeParse(job.data);
       const context = {
         jobId: job.id,
@@ -62,17 +83,32 @@ const createWorkerService = ({
         ...(parsed.success ? parsed.data : {}),
         attempt: job.attemptsMade + 1,
       };
-      if (job.name !== JobType.PROCESS_POLICY_DOCUMENT && !chunkJob)
+      if (
+        job.name !== JobType.PROCESS_POLICY_DOCUMENT &&
+        !chunkJob &&
+        !embeddingJob
+      )
         throw new UnrecoverableError(JobErrorCategory.INVALID_PAYLOAD);
       logger.info("background_job", { ...context, operation: "start" });
       try {
-        const result = await (chunkJob ? chunkProcessor : processor).process({
+        const result = await (
+          embeddingJob
+            ? embeddingProcessor
+            : chunkJob
+              ? chunkProcessor
+              : processor
+        ).process({
           payload: job.data,
           jobId: job.id ?? "",
           attempt: job.attemptsMade + 1,
           maxAttempts: job.opts.attempts ?? 1,
         });
-        if (!chunkJob && parsed.success) {
+        if (
+          !chunkJob &&
+          !embeddingJob &&
+          parsed.success &&
+          "documentId" in parsed.data
+        ) {
           const payload = await chunks.prepare({
             payload: parsed.data,
             chunkingVersion: chunkProcessor.version,
@@ -124,6 +160,20 @@ const createWorkerService = ({
       )
     )
       return;
+    if (job.name === JobType.EMBED_POLICY_CHUNKS) {
+      const parsed = policyEmbeddingJobSchema.safeParse(job.data);
+      if (
+        parsed.success &&
+        job.id === policyEmbeddingJobId(parsed.data) &&
+        error.message !== EMBEDDING_ERRORS.STALE.code
+      )
+        void embeddings
+          .terminal(parsed.data)
+          .catch(() =>
+            logger.error("embedding_failure_persistence", { jobId: job.id }),
+          );
+      return;
+    }
     if (job.name === JobType.CHUNK_POLICY_DOCUMENT) {
       const parsed = policyChunkJobSchema.safeParse(job.data);
       if (
