@@ -53,13 +53,11 @@ const createLocalWorkspaceService = ({
   };
   const describe: RequestHandler = async (_request, response) => {
     const workspaceId = await workspace();
-    response
-      .set("Cache-Control", "no-store")
-      .json({
-        workspaceId,
-        authentication: "local_operator",
-        operatorVerified: false,
-      });
+    response.set("Cache-Control", "no-store").json({
+      workspaceId,
+      authentication: "local_operator",
+      operatorVerified: false,
+    });
   };
   const restrictWorkspace: RequestHandler = async (
     request,
