@@ -1,6 +1,8 @@
 import { Router } from "express";
 import { z } from "zod";
 
+import createReportService from "@services/report.service";
+import createReportController from "@controllers/report.controller";
 import createReviewService from "@services/review.service";
 import createReviewController from "@controllers/review.controller";
 import createPolicyRulesService from "@services/policyRules.service";
@@ -61,6 +63,21 @@ export const createUnderwritingRoutes = ({
   router.patch(
     "/organizations/:organizationId/applications/:applicationId/status",
     controller.transition,
+  );
+  const reports = createReportController(
+    createReportService({ database, storage }),
+  );
+  router.post(
+    "/organizations/:organizationId/applications/:applicationId/assessments/:assessmentId/reports",
+    reports.create,
+  );
+  router.get(
+    "/organizations/:organizationId/applications/:applicationId/assessments/:assessmentId/reports",
+    reports.list,
+  );
+  router.get(
+    "/organizations/:organizationId/applications/:applicationId/assessments/:assessmentId/reports/:reportId/download",
+    reports.download,
   );
   const review = createReviewController(createReviewService({ database }));
   router.get(
