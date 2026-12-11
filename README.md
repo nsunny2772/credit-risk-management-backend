@@ -43,7 +43,7 @@ This is the tenant/application/retrieval foundation, not the complete expanded p
 
 ## Direct document uploads
 
-Reusable presigned PUT/GET storage, tenant-prefixed key builders and verified completion are implemented for policy PDFs. File bytes travel directly from the browser to private S3. Existing borrower originals remain readable; new borrower uploads are deferred. No OCR, workers or RAG are introduced by this feature. Live AWS acceptance is pending configuration.
+Reusable presigned PUT/GET storage, tenant-prefixed key builders and verified completion are implemented for policy PDFs. File bytes travel directly from the browser to private S3. Existing borrower originals remain readable; new borrower uploads are deferred. No OCR, workers or RAG are introduced by this feature. The real S3 adapter has passed a synthetic presigned upload/download check; authenticated application upload acceptance remains pending.
 
 ### S3 credentials and browser uploads
 
@@ -64,13 +64,13 @@ The S3 access key and secret must be set together. A session token is optional f
 
 Browser PUTs also require bucket CORS. `config/s3-cors.example.json` contains the local Vite origins and required checksum/metadata headers. Merge it with any existing bucket rules; replace the origins with the exact frontend URL for deployment. Keep S3 Block Public Access enabled. The example files are not applied automatically and do not prove a successful upload.
 
-S3-only credentials are now supported. The initial live bucket configuration lookup returned `NoSuchBucket` (404); upload/download and browser CORS acceptance remain pending a confirmed bucket. Configuring storage does not enable Textract; keep the worker stopped during S3-only setup. Full API uploads still require the backend's existing access checks and database configuration.
+Real S3 verification passed against the configured N. Virginia bucket using a 414-byte synthetic PDF: signed PUT/GET returned 200, checksum/metadata matched, the HTTP CORS preflight passed, overwrite and anonymous reads were blocked, and probe cleanup returned 204. Bucket Block Public Access was confirmed enabled. This verifies the storage adapter and S3 HTTP path, not a full authenticated application/browser flow. Configuring storage does not enable Textract; keep the worker stopped during S3-only setup. Full API uploads still require the backend's existing access checks and database configuration.
 
 ## Background worker
 
 The reusable BullMQ worker runs separately from the API using the same backend package. Use local Redis via `REDIS_URL=redis://127.0.0.1:6379/0`; the default `JOB_QUEUE_PREFIX=credit-risk-underwriting` isolates queue keys. Apply the generated TypeORM baseline and security migrations with the migration owner. Start with `npm run worker:dev`, or build and use `npm run worker:start`. Worker health is served on `WORKER_HEALTH_PORT` (default 3002).
 
-Verified policy upload completion automatically enqueues `PROCESS_POLICY_DOCUMENT`. The worker verifies trusted original-object metadata and processes the existing S3 policy PDF asynchronously with AWS Textract. Raw and normalized artifacts are retained separately; extraction quality determines `PARSED`, `REVIEW_REQUIRED` or `FAILED`, without approving a policy. Jobs carry identifiers only and use deterministic IDs with bounded retries. If Redis enqueue is missed after the database commit, retry completion; an automatic outbox recovery mechanism is not implemented yet. Real S3 acceptance remains pending AWS configuration.
+Verified policy upload completion automatically enqueues `PROCESS_POLICY_DOCUMENT`. The worker verifies trusted original-object metadata and processes the existing S3 policy PDF asynchronously with AWS Textract. Raw and normalized artifacts are retained separately; extraction quality determines `PARSED`, `REVIEW_REQUIRED` or `FAILED`, without approving a policy. Jobs carry identifiers only and use deterministic IDs with bounded retries. If Redis enqueue is missed after the database commit, retry completion; an automatic outbox recovery mechanism is not implemented yet. The S3 storage path has been verified separately; real Textract and worker processing acceptance remains pending.
 
 ## TypeORM database access
 
