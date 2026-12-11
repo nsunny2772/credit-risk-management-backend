@@ -96,3 +96,9 @@ The adapter is disabled by default. Configure `POLICY_EMBEDDING_ENABLED`, `POLIC
 Profiles retain provider/model/version/dimensions and normalization-method identity. Variable-dimension vectors have a database dimension check and composite source/run/tenant foreign keys; later retrieval must filter the same profile and dimensions. Only fully embedded runs may be retrieved. No ANN index over mixed dimensions or new retrieval endpoint is introduced here. Immutable vectors and completed runs preserve older profiles for audit.
 
 Paid calls use bounded batches (default 8), a configured chunk cap (default 2000), per-call timeout, delayed continuation and the existing BullMQ backoff. Persisted batches are skipped after retries. A response received just before a database crash can repeat one provider batch; remote exactly-once billing is not assumed. Provider errors are sanitized, and policy text is not included in worker logs. No live provider calls or Phase 5 tests have been performed.
+
+### Policy vector retrieval
+
+`POST /organizations/:organizationId/policies/retrieve` accepts `query`, `policyVersionId`, `productCode`, `assessmentDate` and optional `topK` (default 5, maximum 20). Membership is checked before embedding calls. Results require an approved, effective policy version, the current accepted chunk run and a completed index matching the configured embedding profile. Each passage includes its source chunk, document, policy version, section, clause and page range. Exact cosine search is bounded to 20,000 eligible vectors; no mixed-dimension ANN index or unmeasured hybrid/reranking path is enabled. Audit events contain IDs and counts, not the query or document contents.
+
+This implementation has static validation only; tenant isolation, citation quality, provider calls and retrieval metrics await runtime acceptance.
