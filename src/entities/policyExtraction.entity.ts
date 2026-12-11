@@ -66,6 +66,12 @@ import type { RawPart, ExtractionQuality } from "@src/types/extraction.types";
   "policy_extractions_source_sha256_check",
   "((source_sha256 ~ '^[a-f0-9]{64}$'::text))",
 )
+@Unique("extraction_chunk_source", [
+  "organizationId",
+  "id",
+  "documentId",
+  "policyVersionId",
+])
 export class PolicyExtractionEntity {
   @PrimaryColumn({
     type: "uuid",

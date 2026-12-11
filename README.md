@@ -66,3 +66,23 @@ Only the generated TypeORM migrations remain active; legacy SQL migration and de
 Legacy monitoring routes are historical application code; the new migration baseline does not create or seed their tables. Current development uses underwriting mode.
 
 The retired local PaddleOCR runtime and top-level statement demo fixtures have been removed. Current policy extraction uses AWS Textract; `tests/fixtures` remains for unrelated existing test inputs.
+
+## Structure-aware policy chunking (Phase 4)
+
+A successfully parsed extraction now queues a separate `CHUNK_POLICY_DOCUMENT` job. The worker loads the immutable normalized S3 artifact, builds logical units from headings/text/lists/tables, enforces token limits, validates source coverage and persists a complete chunk run in one transaction. A retry resumes the chunk stage; it does not call Textract again. Extractions requiring review are not automatically chunked.
+
+Defaults: `CHUNK_TARGET_TOKENS=500`, `CHUNK_MAX_TOKENS=800`, `CHUNK_OVERLAP_TOKENS=75`. Limits, tokenizer identity and algorithm version determine the chunking profile. `@langchain/textsplitters` provides a deterministic `RecursiveCharacterTextSplitter` fallback for oversized text only. `js-tiktoken` / `cl100k_base` measures offline budgeting tokens; these are not claimed to be exact counts for a future Cohere or Bedrock model. No model calls or embeddings are made by this stage.
+
+Chunk runs and chunks use new `policy_chunk_runs` / `policy_document_chunks` tables with tenant RLS, composite source relationships, deterministic IDs and immutable completed results. Policy/document/version ownership is held by the run and inherited by its chunks through a tenant-scoped foreign key. The earlier vector-backed `policy_chunks` table is historical and is not read or populated by this stage.
+
+After running the generated migrations, inspect persisted results through authenticated `GET /api/underwriting/organizations/:organizationId/documents/:documentId/chunks?runId=...&after=...`. The optional cursor is the last chunk index. Owner/admin membership can request or retry the current chunk profile with `POST` to the same path and an empty JSON body. Failed chunk jobs retry independently; an already completed profile is idempotent. The server chooses the source extraction and profile; clients do not submit policy text, S3 keys or tenant authorization claims.
+
+For a local preview of a normalized extraction you have downloaded through the authorized extraction workflow:
+
+```sh
+npm run chunks:inspect -- --file /absolute/path/to/normalized-policy.json
+```
+
+The command is disabled in production and writes chunk text intentionally to its terminal output. Background logs contain IDs and metrics, not policy text. No frontend UI is added.
+
+Limitations: missing/misclassified Textract headings cannot be reliably reconstructed; ambiguous hierarchy stays flat. Where explicit column-header flags are absent, the first table row is repeated as source context rather than asserted to be a header. Oversized indivisible rows/critical expressions fail validation instead of being truncated. Real-policy manual inspection, live AWS acceptance and full database/Redis retry acceptance remain pending while testing is paused. Do not begin embeddings until chunk quality is accepted.

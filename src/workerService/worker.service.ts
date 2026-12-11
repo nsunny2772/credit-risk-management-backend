@@ -1,5 +1,13 @@
 import { Worker, UnrecoverableError, DelayedError } from "bullmq";
 
+import {
+  policyChunkJobId,
+  policyChunkJobSchema,
+} from "@src/jobs/policyChunk.job";
+import createPolicyChunkRepository from "@repositories/policyChunk.repository";
+import createPolicyChunkProcessingService from "@services/documentService/policyChunkProcessing.service";
+import createJobProducer from "@src/queues/background.queue";
+import { CHUNK_ERRORS } from "@constants/chunking.constants";
 import { JobType, JobErrorCategory } from "@constants/job.constants";
 import {
   policyDocumentJobSchema,
@@ -33,26 +41,44 @@ const createWorkerService = ({
     textract: textract ?? createTextractService({ config }),
     extractions: createExtractionRepository({ database }),
   });
+  const chunks = createPolicyChunkRepository({ database });
+  const chunkProcessor = createPolicyChunkProcessingService({
+    config,
+    repository: chunks,
+    storage,
+    logger,
+  });
+  const producer = createJobProducer({ config, logger });
   const worker = new Worker(
     config.policyQueueName,
     async (job, token) => {
-      const parsed = policyDocumentJobSchema.safeParse(job.data);
+      const chunkJob = job.name === JobType.CHUNK_POLICY_DOCUMENT;
+      const parsed = (
+        chunkJob ? policyChunkJobSchema : policyDocumentJobSchema
+      ).safeParse(job.data);
       const context = {
         jobId: job.id,
         jobType: job.name,
         ...(parsed.success ? parsed.data : {}),
         attempt: job.attemptsMade + 1,
       };
-      if (job.name !== JobType.PROCESS_POLICY_DOCUMENT)
+      if (job.name !== JobType.PROCESS_POLICY_DOCUMENT && !chunkJob)
         throw new UnrecoverableError(JobErrorCategory.INVALID_PAYLOAD);
       logger.info("background_job", { ...context, operation: "start" });
       try {
-        const result = await processor.process({
+        const result = await (chunkJob ? chunkProcessor : processor).process({
           payload: job.data,
           jobId: job.id ?? "",
           attempt: job.attemptsMade + 1,
           maxAttempts: job.opts.attempts ?? 1,
         });
+        if (!chunkJob && parsed.success) {
+          const payload = await chunks.prepare({
+            payload: parsed.data,
+            chunkingVersion: chunkProcessor.version,
+          });
+          if (payload) await producer.enqueuePolicyChunks(payload);
+        }
         logger.info("background_job", {
           ...context,
           operation: "finish",
@@ -98,6 +124,20 @@ const createWorkerService = ({
       )
     )
       return;
+    if (job.name === JobType.CHUNK_POLICY_DOCUMENT) {
+      const parsed = policyChunkJobSchema.safeParse(job.data);
+      if (
+        parsed.success &&
+        job.id === policyChunkJobId(parsed.data) &&
+        error.message !== CHUNK_ERRORS.STALE.code
+      )
+        void chunks
+          .terminal(parsed.data)
+          .catch(() =>
+            logger.error("chunk_failure_persistence", { jobId: job.id }),
+          );
+      return;
+    }
     const parsed = policyDocumentJobSchema.safeParse(job.data);
     if (!parsed.success || job.id !== policyDocumentJobId(parsed.data)) return;
     void repository.failTerminal(parsed.data).catch(() =>
@@ -134,6 +174,7 @@ const createWorkerService = ({
   const close = async () => {
     stopping = true;
     await worker.close();
+    await producer.close();
   };
   return { start, ready, close };
 };

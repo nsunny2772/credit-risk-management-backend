@@ -42,8 +42,8 @@ import type {
   "policyVersionId",
 ])
 @Check(
-  "document_processing_status_check",
-  "((status = ANY (ARRAY['UPLOADED'::text, 'QUEUED'::text, 'PROCESSING'::text, 'PROCESSED'::text, 'TEXTRACT_PROCESSING'::text, 'NORMALIZING'::text, 'VALIDATING'::text, 'PARSED'::text, 'REVIEW_REQUIRED'::text, 'FAILED'::text])))",
+  "document_processing_stage_check",
+  "((status = ANY (ARRAY['UPLOADED'::text, 'QUEUED'::text, 'PROCESSING'::text, 'PROCESSED'::text, 'TEXTRACT_PROCESSING'::text, 'NORMALIZING'::text, 'VALIDATING'::text, 'PARSED'::text, 'CHUNKING'::text, 'CHUNKED'::text, 'REVIEW_REQUIRED'::text, 'FAILED'::text])))",
 )
 export class ProcessingEntity {
   @PrimaryColumn({
