@@ -27,8 +27,9 @@ export const createRoutes = ({
   router.get("/api/platform", (_request, response) =>
     response.json({
       mode: config.applicationMode,
-      authentication:
-        config.authIssuer && config.authJwksUrl
+      authentication: config.localWorkspaceEnabled
+        ? "local_operator"
+        : config.authIssuer && config.authJwksUrl
           ? "configured"
           : "not_configured",
       retrieval: "pgvector",
