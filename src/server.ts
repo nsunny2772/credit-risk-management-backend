@@ -1,3 +1,4 @@
+import { API_SHUTDOWN_TIMEOUT_MS } from "@constants/runtime.constants";
 import { createApp } from "@src/app";
 import { loadConfig } from "@config";
 import { createDatabase } from "@connection/database";
@@ -14,7 +15,7 @@ let stopping = false;
 const shutdown = () => {
   if (stopping) return;
   stopping = true;
-  const timeout = setTimeout(() => process.exit(1), 10000);
+  const timeout = setTimeout(() => process.exit(1), API_SHUTDOWN_TIMEOUT_MS);
   timeout.unref();
   server.close(async () => {
     try {

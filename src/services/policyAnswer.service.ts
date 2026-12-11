@@ -12,6 +12,7 @@ import type {
   PolicyAnswerDependencies,
   PolicyAnswerProvider,
 } from "@src/types/policy-rag.types";
+import { createLogger } from "@utils/logger";
 import { throwError } from "@utils/throw-error";
 
 const schema = z
@@ -42,6 +43,7 @@ const schema = z
 const createPolicyAnswerProvider = ({
   config,
 }: PolicyAnswerDependencies): PolicyAnswerProvider => {
+  const logger = createLogger(config.logLevel);
   const model = config.policyRagModel;
   const configured = Boolean(
     config.policyRagEnabled && model && config.s3Region,
@@ -60,6 +62,7 @@ const createPolicyAnswerProvider = ({
     }
     let text: string;
     try {
+      const started = performance.now();
       const response = await client.send(
         new ConverseCommand({
           modelId: model,
@@ -84,6 +87,13 @@ const createPolicyAnswerProvider = ({
         }),
         { abortSignal: AbortSignal.timeout(60000) },
       );
+      logger.info("policy_answer_usage", {
+        model,
+        inputTokens: response.usage?.inputTokens ?? null,
+        outputTokens: response.usage?.outputTokens ?? null,
+        totalTokens: response.usage?.totalTokens ?? null,
+        durationMs: Math.round(performance.now() - started),
+      });
       if (response.stopReason !== "end_turn")
         throw new Error("INCOMPLETE_RESPONSE");
       text = (response.output?.message?.content ?? [])

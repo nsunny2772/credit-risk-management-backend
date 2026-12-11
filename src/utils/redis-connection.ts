@@ -26,6 +26,7 @@ export const createRedisConnection = ({
     maxRetriesPerRequest: worker ? null : 1,
     enableOfflineQueue: worker,
     connectTimeout: 5000,
+    commandTimeout: worker ? undefined : 5000,
     retryStrategy: (times) => (worker ? Math.min(times * 500, 5000) : null),
   };
 };

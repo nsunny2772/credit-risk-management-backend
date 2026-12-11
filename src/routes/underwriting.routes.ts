@@ -1,6 +1,9 @@
 import { Router } from "express";
 import { z } from "zod";
 
+import createCostLimit from "@middlewares/cost-limit";
+import createOperationsService from "@services/operations.service";
+import createOperationsController from "@controllers/operations.controller";
 import createReportService from "@services/report.service";
 import createReportController from "@controllers/report.controller";
 import createReviewService from "@services/review.service";
@@ -34,6 +37,7 @@ export const createUnderwritingRoutes = ({
   producer,
 }: UnderwritingRoutesInput) => {
   const router = Router();
+  const costLimit = createCostLimit(config);
   const controller = createApplicationController(
     createApplicationRepository(database),
   );
@@ -63,6 +67,13 @@ export const createUnderwritingRoutes = ({
   router.patch(
     "/organizations/:organizationId/applications/:applicationId/status",
     controller.transition,
+  );
+  const operations = createOperationsController(
+    createOperationsService({ database, producer }),
+  );
+  router.get(
+    "/organizations/:organizationId/operations/jobs",
+    operations.inspect,
   );
   const reports = createReportController(
     createReportService({ database, storage }),
@@ -129,6 +140,7 @@ export const createUnderwritingRoutes = ({
   );
   router.post(
     "/organizations/:organizationId/applications/:applicationId/assessments",
+    costLimit,
     assessments.start,
   );
   router.get(
@@ -141,6 +153,7 @@ export const createUnderwritingRoutes = ({
   );
   router.post(
     "/organizations/:organizationId/applications/:applicationId/assessments/:assessmentId/retry",
+    costLimit,
     assessments.retry,
   );
   const metrics = createFinancialMetricsController(
@@ -174,6 +187,7 @@ export const createUnderwritingRoutes = ({
   );
   router.post(
     "/organizations/:organizationId/policies/answer",
+    costLimit,
     retrieval.answer,
   );
   const policies = createTenantPolicyRepository(

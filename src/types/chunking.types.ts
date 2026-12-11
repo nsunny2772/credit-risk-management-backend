@@ -166,6 +166,8 @@ export interface ChunkProcessInput {
   maxAttempts: number;
 }
 export interface ChunkJobProducer extends JobProducer {
+  ready: NonNullable<JobProducer["ready"]>;
+  inspect: NonNullable<JobProducer["inspect"]>;
   enqueueAssessment: NonNullable<JobProducer["enqueueAssessment"]>;
   enqueueBorrowerExtraction: NonNullable<
     JobProducer["enqueueBorrowerExtraction"]

@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 
+import createCostLimit from "@middlewares/cost-limit";
 import createBorrowerExtractionController from "@controllers/borrower-extraction.controller";
 import createBorrowerExtractionRepository from "@repositories/borrowerExtraction.repository";
 import createBorrowerExtractionApi from "@services/documentService/borrowerExtractionApi.service";
@@ -30,6 +31,7 @@ export const createDocumentUploadRoutes = ({
   producer = createJobProducer({ config }),
 }: DocumentRoutesInput) => {
   const router = Router({ mergeParams: true });
+  const costLimit = createCostLimit(config);
   const repository = createDocumentRepository(database);
   const documentService = createDocumentService({
     repository,
@@ -55,7 +57,7 @@ export const createDocumentUploadRoutes = ({
   router.get("/capabilities", controller.capabilities);
   router.get("/", controller.list);
   router.post("/", controller.reserve);
-  router.post("/:documentId/complete", controller.complete);
+  router.post("/:documentId/complete", costLimit, controller.complete);
   router.get("/:documentId/download", controller.download);
   const chunks = createPolicyChunkRepository({ database });
   const chunkController = createPolicyChunkController({
@@ -81,10 +83,18 @@ export const createDocumentUploadRoutes = ({
       storage,
     }),
   );
-  router.post("/:documentId/borrower-extraction", borrowerController.request);
+  router.post(
+    "/:documentId/borrower-extraction",
+    costLimit,
+    borrowerController.request,
+  );
   router.get("/:documentId/borrower-extraction", borrowerController.inspect);
   router.post("/:documentId/chunks/accept", embeddingController.accept);
-  router.post("/:documentId/embeddings", embeddingController.request);
+  router.post(
+    "/:documentId/embeddings",
+    costLimit,
+    embeddingController.request,
+  );
   router.get("/:documentId/embeddings", embeddingController.inspect);
   router.post("/:documentId/chunks", chunkController.request);
   router.get("/:documentId/chunks", chunkController.list);

@@ -91,98 +91,121 @@ const createWorkerService = ({
   const worker = new Worker(
     config.policyQueueName,
     async (job, token) => {
-      if (job.name === JobType.ASSESS_LOAN_APPLICATION) {
-        const payload = assessmentJobSchema.safeParse(job.data);
-        if (!payload.success || job.id !== assessmentJobId(payload.data))
-          throw new UnrecoverableError(JobErrorCategory.INVALID_PAYLOAD);
-        const result = await assessmentWorkflow.process(payload.data);
-        return result;
-      }
-      if (job.name === JobType.PROCESS_BORROWER_DOCUMENT) {
-        const payload = borrowerExtractionJobSchema.safeParse(job.data);
+      const started = performance.now();
+      let outcome = "failed";
+      let domainStatus: string | null = null;
+      try {
+        if (job.name === JobType.ASSESS_LOAN_APPLICATION) {
+          const payload = assessmentJobSchema.safeParse(job.data);
+          if (!payload.success || job.id !== assessmentJobId(payload.data))
+            throw new UnrecoverableError(JobErrorCategory.INVALID_PAYLOAD);
+          const result = await assessmentWorkflow.process(payload.data);
+          outcome = "completed";
+          domainStatus = result.status;
+          return result;
+        }
+        if (job.name === JobType.PROCESS_BORROWER_DOCUMENT) {
+          const payload = borrowerExtractionJobSchema.safeParse(job.data);
+          if (
+            !payload.success ||
+            job.id !== borrowerExtractionJobId(payload.data)
+          )
+            throw new UnrecoverableError(JobErrorCategory.INVALID_PAYLOAD);
+          try {
+            const result = await borrowerProcessor.process(payload.data);
+            outcome = "completed";
+            domainStatus = result.status;
+            return result;
+          } catch (error) {
+            if (error instanceof ProcessingDeferredError) {
+              await job.moveToDelayed(Date.now() + error.delayMs, token);
+              throw new DelayedError();
+            }
+            throw error;
+          }
+        }
+        const embeddingJob = job.name === JobType.EMBED_POLICY_CHUNKS;
+        const chunkJob = job.name === JobType.CHUNK_POLICY_DOCUMENT;
+        const parsed = (
+          embeddingJob
+            ? policyEmbeddingJobSchema
+            : chunkJob
+              ? policyChunkJobSchema
+              : policyDocumentJobSchema
+        ).safeParse(job.data);
+        const context = {
+          jobId: job.id,
+          jobType: job.name,
+          ...(parsed.success ? parsed.data : {}),
+          attempt: job.attemptsMade + 1,
+        };
         if (
-          !payload.success ||
-          job.id !== borrowerExtractionJobId(payload.data)
+          job.name !== JobType.PROCESS_POLICY_DOCUMENT &&
+          !chunkJob &&
+          !embeddingJob
         )
           throw new UnrecoverableError(JobErrorCategory.INVALID_PAYLOAD);
+        logger.info("background_job", { ...context, operation: "start" });
         try {
-          const result = await borrowerProcessor.process(payload.data);
+          const result = await (
+            embeddingJob
+              ? embeddingProcessor
+              : chunkJob
+                ? chunkProcessor
+                : processor
+          ).process({
+            payload: job.data,
+            jobId: job.id ?? "",
+            attempt: job.attemptsMade + 1,
+            maxAttempts: job.opts.attempts ?? 1,
+          });
+          if (
+            !chunkJob &&
+            !embeddingJob &&
+            parsed.success &&
+            "documentId" in parsed.data
+          ) {
+            const payload = await chunks.prepare({
+              payload: parsed.data,
+              chunkingVersion: chunkProcessor.version,
+            });
+            if (payload) await producer.enqueuePolicyChunks(payload);
+          }
+          logger.info("background_job", {
+            ...context,
+            operation: "finish",
+            status: result.status,
+          });
+          outcome = "completed";
+          domainStatus = result.status;
           return result;
         } catch (error) {
           if (error instanceof ProcessingDeferredError) {
             await job.moveToDelayed(Date.now() + error.delayMs, token);
             throw new DelayedError();
           }
+          logger.error("background_job", {
+            ...context,
+            operation: "failed",
+            errorCategory:
+              error instanceof Error
+                ? error.message
+                : JobErrorCategory.INFRASTRUCTURE_UNAVAILABLE,
+          });
           throw error;
         }
-      }
-      const embeddingJob = job.name === JobType.EMBED_POLICY_CHUNKS;
-      const chunkJob = job.name === JobType.CHUNK_POLICY_DOCUMENT;
-      const parsed = (
-        embeddingJob
-          ? policyEmbeddingJobSchema
-          : chunkJob
-            ? policyChunkJobSchema
-            : policyDocumentJobSchema
-      ).safeParse(job.data);
-      const context = {
-        jobId: job.id,
-        jobType: job.name,
-        ...(parsed.success ? parsed.data : {}),
-        attempt: job.attemptsMade + 1,
-      };
-      if (
-        job.name !== JobType.PROCESS_POLICY_DOCUMENT &&
-        !chunkJob &&
-        !embeddingJob
-      )
-        throw new UnrecoverableError(JobErrorCategory.INVALID_PAYLOAD);
-      logger.info("background_job", { ...context, operation: "start" });
-      try {
-        const result = await (
-          embeddingJob
-            ? embeddingProcessor
-            : chunkJob
-              ? chunkProcessor
-              : processor
-        ).process({
-          payload: job.data,
-          jobId: job.id ?? "",
-          attempt: job.attemptsMade + 1,
-          maxAttempts: job.opts.attempts ?? 1,
-        });
-        if (
-          !chunkJob &&
-          !embeddingJob &&
-          parsed.success &&
-          "documentId" in parsed.data
-        ) {
-          const payload = await chunks.prepare({
-            payload: parsed.data,
-            chunkingVersion: chunkProcessor.version,
-          });
-          if (payload) await producer.enqueuePolicyChunks(payload);
-        }
-        logger.info("background_job", {
-          ...context,
-          operation: "finish",
-          status: result.status,
-        });
-        return result;
       } catch (error) {
-        if (error instanceof ProcessingDeferredError) {
-          await job.moveToDelayed(Date.now() + error.delayMs, token);
-          throw new DelayedError();
-        }
-        logger.error("background_job", {
-          ...context,
-          operation: "failed",
-          errorCategory:
-            error instanceof Error
-              ? error.message
-              : JobErrorCategory.INFRASTRUCTURE_UNAVAILABLE,
-        });
+        if (error instanceof DelayedError) outcome = "deferred";
         throw error;
+      } finally {
+        logger.info("background_job_duration", {
+          jobId: job.id,
+          jobType: job.name,
+          outcome,
+          domainStatus,
+          attempt: job.attemptsMade + 1,
+          durationMs: Math.round(performance.now() - started),
+        });
       }
     },
     {
