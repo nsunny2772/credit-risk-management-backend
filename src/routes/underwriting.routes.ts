@@ -1,6 +1,8 @@
 import { Router } from "express";
 import { z } from "zod";
 
+import createPolicyRulesService from "@services/policyRules.service";
+import createPolicyRulesController from "@controllers/policy-rules.controller";
 import createUnderwritingAssessmentService from "@services/underwritingAssessment.service";
 import createUnderwritingAssessmentController from "@controllers/underwriting-assessment.controller";
 import createFinancialMetricsService from "@services/financialMetrics.service";
@@ -57,6 +59,33 @@ export const createUnderwritingRoutes = ({
   router.patch(
     "/organizations/:organizationId/applications/:applicationId/status",
     controller.transition,
+  );
+  const rules = createPolicyRulesController(
+    createPolicyRulesService({ database }),
+  );
+  router.post(
+    "/organizations/:organizationId/policy-versions/:policyVersionId/transition",
+    rules.transitionPolicy,
+  );
+  router.get(
+    "/organizations/:organizationId/policy-versions/:policyVersionId/rule-sets",
+    rules.list,
+  );
+  router.post(
+    "/organizations/:organizationId/policy-versions/:policyVersionId/rule-sets",
+    rules.create,
+  );
+  router.post(
+    "/organizations/:organizationId/policy-versions/:policyVersionId/rule-sets/:ruleSetId/transition",
+    rules.transition,
+  );
+  router.post(
+    "/organizations/:organizationId/applications/:applicationId/assessments/:assessmentId/rule-evaluations",
+    rules.evaluate,
+  );
+  router.get(
+    "/organizations/:organizationId/applications/:applicationId/assessments/:assessmentId/rule-evaluations",
+    rules.evaluations,
   );
   const assessments = createUnderwritingAssessmentController(
     createUnderwritingAssessmentService({
