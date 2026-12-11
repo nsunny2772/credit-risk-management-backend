@@ -7,6 +7,7 @@ import {
   type Identity,
 } from "@models/underwriting.model";
 import type { ApplicationRepository } from "@src/types/repository.types";
+import { ApplicationStatus } from "@constants/application.constants";
 import { AppError } from "@utils/app-error";
 
 const createApplicationController = (repository: ApplicationRepository) => {
@@ -95,6 +96,33 @@ const createApplicationController = (repository: ApplicationRepository) => {
       ],
     });
   };
-  return { organizations, createOrganization, list, create, find };
+  const transition = async (request: Request, response: Response) => {
+    const input = z
+      .object({
+        status: z.enum([
+          ApplicationStatus.DRAFT,
+          ApplicationStatus.AWAITING_EVIDENCE,
+          ApplicationStatus.READY_FOR_REVIEW,
+        ]),
+        expectedRevision: z.number().int().positive(),
+        reason: z.string().trim().min(10).max(1000),
+      })
+      .strict()
+      .safeParse(request.body);
+    if (!input.success)
+      throw new AppError(
+        400,
+        "INVALID_APPLICATION_TRANSITION",
+        "Provide a status, expected revision and reason",
+      );
+    const application = await repository.transition({
+      ...input.data,
+      identity: identity(response),
+      organizationId: organizationId(request),
+      id: z.uuid().parse(request.params.applicationId),
+    });
+    response.set("Cache-Control", "private, no-store").json({ application });
+  };
+  return { organizations, createOrganization, list, create, find, transition };
 };
 export default createApplicationController;

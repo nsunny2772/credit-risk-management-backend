@@ -3,6 +3,13 @@ import { createHash } from "node:crypto";
 import { MoreThan } from "typeorm";
 import { v4 as uuid } from "uuid";
 
+import {
+  APPLICATION_TRANSITIONS,
+  APPLICATION_LIFECYCLE_ERRORS,
+  ApplicationStatus,
+} from "@constants/application.constants";
+import { DocumentStatus, DocumentType } from "@models/document.model";
+import { DocumentEntity } from "@src/entities/document.entity";
 import { APPLICATION_ERRORS } from "@constants/application.constants";
 import type { Identity, OrganizationRole } from "@models/underwriting.model";
 import { recordAuditEvent } from "@repositories/audit.repository";
@@ -11,6 +18,7 @@ import { ApplicationEntity } from "@src/entities/application.entity";
 import { MembershipEntity } from "@src/entities/membership.entity";
 import { OrganizationEntity } from "@src/entities/organization.entity";
 import type {
+  TransitionApplicationInput,
   CreateOrganizationInput,
   ApplicationListInput,
   ApplicationSelectionInput,
@@ -30,10 +38,15 @@ const readRoles: OrganizationRole[] = [
 ];
 const writeRoles: OrganizationRole[] = ["owner", "admin", "analyst"];
 const mapApplication = (entity: ApplicationEntity) => {
-  const { requestKey, requestHash, createdAt, ...application } = entity;
+  const { requestKey, requestHash, createdAt, updatedAt, ...application } =
+    entity;
   void requestKey;
   void requestHash;
-  return { ...application, createdAt: createdAt.toISOString() };
+  return {
+    ...application,
+    createdAt: createdAt.toISOString(),
+    updatedAt: updatedAt.toISOString(),
+  };
 };
 const createApplicationRepository = (database: AppDatabase) => {
   const tenants = createTenantService(database);
@@ -120,7 +133,8 @@ const createApplicationRepository = (database: AppDatabase) => {
         const applications = rows.slice(0, 50).map(mapApplication);
         return {
           applications,
-          nextCursor: rows.length > 50 ? applications.at(-1)!.id : null,
+          nextCursor:
+            rows.length > 50 ? (applications.at(-1)?.id ?? null) : null,
         };
       },
     });
@@ -207,6 +221,73 @@ const createApplicationRepository = (database: AppDatabase) => {
     });
     return result;
   };
-  return { organizations, createOrganization, list, find, create };
+  const transition = async ({
+    identity,
+    organizationId,
+    id,
+    status,
+    expectedRevision,
+    reason,
+  }: TransitionApplicationInput) => {
+    const result = await tenants.authorized({
+      identity,
+      organizationId,
+      allowed: writeRoles,
+      run: async (db, actor) => {
+        const manager = requireEntityManager(db);
+        const repository = manager.getRepository(ApplicationEntity);
+        const entity = await repository.findOne({
+          where: { organizationId, id },
+          lock: { mode: "pessimistic_write" },
+        });
+        if (!entity) {
+          const { code, message } = APPLICATION_NOT_FOUND;
+          throwError(404, code, message);
+        }
+        if (entity.revision !== expectedRevision) {
+          const { code, message } = APPLICATION_LIFECYCLE_ERRORS.CONFLICT;
+          throwError(409, code, message);
+        }
+        if (!APPLICATION_TRANSITIONS[entity.status]?.includes(status)) {
+          const { code, message } = APPLICATION_LIFECYCLE_ERRORS.INVALID;
+          throwError(422, code, message);
+        }
+        if (status === ApplicationStatus.READY_FOR_REVIEW) {
+          const count = await manager.getRepository(DocumentEntity).countBy({
+            organizationId,
+            applicationId: id,
+            type: DocumentType.BORROWER,
+            status: DocumentStatus.STORED,
+          });
+          if (!count) {
+            const { code, message } =
+              APPLICATION_LIFECYCLE_ERRORS.EVIDENCE_REQUIRED;
+            throwError(422, code, message);
+          }
+        }
+        const from = entity.status;
+        const revision = entity.revision + 1;
+        await repository.update(
+          { organizationId, id },
+          { status, revision, updatedAt: new Date() },
+        );
+        await recordAuditEvent({
+          db,
+          actor,
+          action: "application.status_changed",
+          resourceId: id,
+          details: { from, to: status, revision, reason },
+        });
+        const updated = await repository.findOneByOrFail({
+          organizationId,
+          id,
+        });
+        const application = mapApplication(updated);
+        return application;
+      },
+    });
+    return result;
+  };
+  return { organizations, createOrganization, list, find, create, transition };
 };
 export default createApplicationRepository;

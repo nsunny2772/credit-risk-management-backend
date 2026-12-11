@@ -49,6 +49,12 @@ export interface ApplicationListInput {
 export interface ApplicationSelectionInput extends ApplicationListInput {
   id: string;
 }
+export interface TransitionApplicationInput extends ApplicationSelectionInput {
+  status: import("@constants/application.constants").ApplicationStatus;
+  expectedRevision: number;
+  reason: string;
+}
+
 export interface CreateApplicationInput extends ApplicationListInput {
   input: NewApplication;
   requestKey: string;
