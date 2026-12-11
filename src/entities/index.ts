@@ -1,3 +1,6 @@
+import { PolicyChunkAcceptanceEntity } from "@src/entities/policyChunkAcceptance.entity";
+import { PolicyEmbeddingRunEntity } from "@src/entities/policyEmbeddingRun.entity";
+import { PolicyVectorEntity } from "@src/entities/policyVector.entity";
 import { PolicyChunkRunEntity } from "@src/entities/policyChunkRun.entity";
 import { PolicyDocumentChunkEntity } from "@src/entities/policyDocumentChunk.entity";
 import { PolicyExtractionEntity } from "@src/entities/policyExtraction.entity";
@@ -11,6 +14,10 @@ import { AuditEntity } from "@src/entities/audit.entity";
 import { PolicyChunkEntity } from "@src/entities/policyChunk.entity";
 
 export const underwritingEntities = [
+  PolicyChunkAcceptanceEntity,
+  PolicyEmbeddingRunEntity,
+  PolicyVectorEntity,
+
   PolicyChunkRunEntity,
   PolicyDocumentChunkEntity,
   PolicyExtractionEntity,

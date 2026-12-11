@@ -23,6 +23,7 @@ import type { ChunkMetadata } from "@src/types/chunking.types";
   "length(btrim(text))>0 AND token_count>0 AND page_start>0 AND page_end>=page_start AND chunk_index>=0",
 )
 @Check("document_chunk_type", "type IN ('TEXT','LIST','TABLE')")
+@Unique("chunk_vector_source", ["organizationId", "id", "runId"])
 export class PolicyDocumentChunkEntity {
   @PrimaryColumn({ type: "uuid", name: "organization_id" })
   organizationId: string;

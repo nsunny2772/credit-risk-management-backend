@@ -3,6 +3,7 @@ import type { EntityManager } from "typeorm";
 
 import type createPolicyChunkRequestService from "@services/documentService/policyChunkRequest.service";
 import type { ProcessingRepository } from "@src/types/job.types";
+import type { EmbeddingJob } from "@src/types/policy-embedding.types";
 import type { Config } from "@config";
 import type {
   NormalizedDocument,
@@ -165,6 +166,7 @@ export interface ChunkProcessInput {
   maxAttempts: number;
 }
 export interface ChunkJobProducer extends JobProducer {
+  enqueuePolicyEmbeddings: (payload: EmbeddingJob) => Promise<void>;
   enqueuePolicyChunks: (payload: ChunkJob) => Promise<void>;
 }
 export interface ChunkMutation<T> {
