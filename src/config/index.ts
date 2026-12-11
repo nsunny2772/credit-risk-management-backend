@@ -192,6 +192,8 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env) => {
     authAudience: (env.NEON_AUTH_AUDIENCE ?? "").trim(),
     evidenceEnabled: settings.EVIDENCE_ENABLED,
     investigationsEnabled: settings.INVESTIGATIONS_ENABLED,
+    policyRagEnabled: env.POLICY_RAG_ENABLED === "true",
+    policyRagModel: (env.BEDROCK_POLICY_MODEL_ID ?? "").trim(),
     grokApiKey: (env.XAI_API_KEY ?? "").trim(),
     grokModel: (env.XAI_MODEL ?? "").trim(),
     host: settings.HOST,

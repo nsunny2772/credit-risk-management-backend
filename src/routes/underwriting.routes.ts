@@ -1,6 +1,8 @@
 import { Router } from "express";
 import { z } from "zod";
 
+import createPolicyRagService from "@services/policyRag.service";
+import createPolicyAnswerProvider from "@services/policyAnswer.service";
 import createPolicyRetrievalController from "@controllers/policy-retrieval.controller";
 import createPolicyRetrievalService from "@services/policyRetrieval.service";
 import createPolicyEmbeddingProvider from "@services/policyEmbeddingService/provider.service";
@@ -47,15 +49,24 @@ export const createUnderwritingRoutes = ({
     "/organizations/:organizationId/applications/:applicationId",
     controller.find,
   );
-  const retrieval = createPolicyRetrievalController(
-    createPolicyRetrievalService({
-      database,
-      provider: createPolicyEmbeddingProvider({ config }),
+  const retrievalService = createPolicyRetrievalService({
+    database,
+    provider: createPolicyEmbeddingProvider({ config }),
+  });
+  const retrieval = createPolicyRetrievalController({
+    service: retrievalService,
+    rag: createPolicyRagService({
+      retrieval: retrievalService,
+      provider: createPolicyAnswerProvider({ config }),
     }),
-  );
+  });
   router.post(
     "/organizations/:organizationId/policies/retrieve",
     retrieval.search,
+  );
+  router.post(
+    "/organizations/:organizationId/policies/answer",
+    retrieval.answer,
   );
   const policies = createTenantPolicyRepository(
     database,
