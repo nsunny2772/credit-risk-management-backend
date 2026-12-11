@@ -1,5 +1,10 @@
 import { Queue } from "bullmq";
 
+import type { AssessmentJob } from "@src/types/underwriting-assessment.types";
+import {
+  assessmentJobSchema,
+  assessmentJobId,
+} from "@src/jobs/underwritingAssessment.job";
 import type { BorrowerExtractionJob } from "@src/types/borrower-extraction.types";
 import {
   borrowerExtractionJobSchema,
@@ -39,6 +44,7 @@ const createJobProducer = ({
         | ProcessPolicyDocumentJob
         | ChunkJob
         | EmbeddingJob
+        | AssessmentJob
         | BorrowerExtractionJob
       >(config.policyQueueName, {
         prefix: config.jobQueuePrefix,
@@ -124,10 +130,28 @@ const createJobProducer = ({
       throwError(503, code, message);
     }
   };
+  const enqueueAssessment = async (input: AssessmentJob) => {
+    if (!queue) {
+      const { code, message } = QUEUE_NOT_CONFIGURED;
+      throwError(503, code, message);
+    }
+    const payload = assessmentJobSchema.parse(input);
+    const jobId = assessmentJobId(payload);
+    try {
+      const existing = await queue.getJob(jobId);
+      if (existing && (await existing.getState()) === "failed")
+        await existing.retry("failed", { resetAttemptsMade: true });
+      else await queue.add(JobType.ASSESS_LOAN_APPLICATION, payload, { jobId });
+    } catch {
+      const { code, message } = QUEUE_UNAVAILABLE;
+      throwError(503, code, message);
+    }
+  };
   const close = async () => {
     await queue?.close();
   };
   return {
+    enqueueAssessment,
     enqueueBorrowerExtraction,
     enqueuePolicyDocument,
     enqueuePolicyChunks,

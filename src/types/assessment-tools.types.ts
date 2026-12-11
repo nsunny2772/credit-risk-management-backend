@@ -18,6 +18,8 @@ export interface AssessmentToolContext {
   policyVersionId: string;
   assessmentDate: string;
   agent: AssessmentAgentRole;
+  expectedApplicationRevision?: number;
+  metricRunId?: string | null;
 }
 export interface AssessmentToolsDependencies {
   context: AssessmentToolContext;

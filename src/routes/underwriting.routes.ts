@@ -1,6 +1,8 @@
 import { Router } from "express";
 import { z } from "zod";
 
+import createUnderwritingAssessmentService from "@services/underwritingAssessment.service";
+import createUnderwritingAssessmentController from "@controllers/underwriting-assessment.controller";
 import createFinancialMetricsService from "@services/financialMetrics.service";
 import createFinancialMetricsController from "@controllers/financial-metrics.controller";
 import createS3Storage from "@services/s3-storage.service";
@@ -22,7 +24,7 @@ export const createUnderwritingRoutes = ({
   database,
   config,
   verify = createIdentityService(config),
-  storage,
+  storage = createS3Storage({ config }),
   producer,
 }: UnderwritingRoutesInput) => {
   const router = Router();
@@ -55,6 +57,30 @@ export const createUnderwritingRoutes = ({
   router.patch(
     "/organizations/:organizationId/applications/:applicationId/status",
     controller.transition,
+  );
+  const assessments = createUnderwritingAssessmentController(
+    createUnderwritingAssessmentService({
+      database,
+      config,
+      storage,
+      producer,
+    }),
+  );
+  router.post(
+    "/organizations/:organizationId/applications/:applicationId/assessments",
+    assessments.start,
+  );
+  router.get(
+    "/organizations/:organizationId/applications/:applicationId/assessments",
+    assessments.list,
+  );
+  router.get(
+    "/organizations/:organizationId/applications/:applicationId/assessments/:assessmentId",
+    assessments.find,
+  );
+  router.post(
+    "/organizations/:organizationId/applications/:applicationId/assessments/:assessmentId/retry",
+    assessments.retry,
   );
   const metrics = createFinancialMetricsController(
     createFinancialMetricsService({
