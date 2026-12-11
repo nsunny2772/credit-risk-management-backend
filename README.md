@@ -4,7 +4,7 @@ Multi-tenant pre-loan eligibility and credit-risk assessment for financial insti
 
 ## Implemented foundation
 
-- Neon Auth-compatible signed identity verification (EdDSA, issuer, expiry and optional audience); organization roles come from database membership, never client/model claims.
+- Provider-neutral JWT signed identity verification (EdDSA, issuer, expiry and optional audience); organization roles come from database membership, never client/model claims.
 - Organization registration and membership-aware application list/create/detail APIs.
 - PostgreSQL row-level security, transaction-local tenant/user settings and rejection of superuser/BYPASSRLS runtime connections.
 - Idempotent application creation, exact integer-paise amounts, audit events and cross-tenant denial.
@@ -22,7 +22,7 @@ npm run db:migrate
 npm run dev
 ```
 
-Set `APPLICATION_MODE=underwriting` (default). Configure `NEON_AUTH_BASE_URL`, the verified branch token `NEON_AUTH_ISSUER`, and `NEON_AUTH_JWKS_URL` to enable authenticated application calls. Set `NEON_AUTH_AUDIENCE` when the provider issues an audience. The frontend uses the matching public `VITE_NEON_AUTH_URL`. Managed identity is not provisioned by this feature, and no production Neon deployment is performed.
+Set `APPLICATION_MODE=underwriting` (default). Configure `AUTH_BASE_URL`, the verified branch token `AUTH_ISSUER`, and `AUTH_JWKS_URL` to enable authenticated application calls. Set `AUTH_AUDIENCE` when the provider issues an audience. The current frontend has no login integration. Server-side signature and membership checks remain enforced; no identity provider is provisioned. Development uses local PostgreSQL.
 
 Embedding calls use a local Hugging Face TEI service at `EMBEDDING_URL`; pin `BAAI/bge-m3` to the same exact model commit on that service and in `EMBEDDING_REVISION`. Model identity, revision, finite dimensions and vector normalization are verified. Queries fail rather than falling back to keyword search. The small initial corpus uses exact filtered cosine ranking; an approximate index should be added only after corpus/recall tests justify it. No retrieval percentage is claimed.
 
