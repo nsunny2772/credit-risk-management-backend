@@ -27,7 +27,11 @@ const createS3Storage = ({
   const client =
     suppliedClient ??
     (configured
-      ? new S3Client({ region: config.s3Region, maxAttempts: 2 })
+      ? new S3Client({
+          region: config.s3Region,
+          credentials: config.s3Credentials,
+          maxAttempts: 2,
+        })
       : undefined);
   const requireClient = () => {
     if (!configured || !client)

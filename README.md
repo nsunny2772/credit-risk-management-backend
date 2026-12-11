@@ -45,6 +45,27 @@ This is the tenant/application/retrieval foundation, not the complete expanded p
 
 Reusable presigned PUT/GET storage, tenant-prefixed key builders and verified completion are implemented for policy PDFs. File bytes travel directly from the browser to private S3. Existing borrower originals remain readable; new borrower uploads are deferred. No OCR, workers or RAG are introduced by this feature. Live AWS acceptance is pending configuration.
 
+### S3 credentials and browser uploads
+
+Put actual values in ignored `backend/.env`, never `.env.example`:
+
+```dotenv
+AWS_REGION=us-east-1
+S3_DOCUMENT_BUCKET=your-private-bucket
+S3_ACCESS_KEY_ID=
+S3_SECRET_ACCESS_KEY=
+S3_SESSION_TOKEN=
+TEXTRACT_ENABLED=false
+```
+
+The S3 access key and secret must be set together. A session token is optional for temporary credentials. These credentials are passed only to the S3 client; Textract and Bedrock do not use them. If all three are blank, S3 uses the SDK's standard profile/role credential chain. The bucket must already exist in the configured region. `S3_BUCKET` remains a fallback when `S3_DOCUMENT_BUCKET` is empty.
+
+`config/s3-upload-policy.example.json` is an S3-only IAM template for the existing private document prefix. Replace the bucket placeholder before attaching it to the upload IAM user. It grants object reads/writes, not Textract, Bedrock, public access or bucket administration. Customer-managed KMS encryption may require separate key permissions. Do not put access keys in frontend settings.
+
+Browser PUTs also require bucket CORS. `config/s3-cors.example.json` contains the local Vite origins and required checksum/metadata headers. Merge it with any existing bucket rules; replace the origins with the exact frontend URL for deployment. Keep S3 Block Public Access enabled. The example files are not applied automatically and do not prove a successful upload.
+
+S3-only credentials are now supported. The initial live bucket configuration lookup returned `NoSuchBucket` (404); upload/download and browser CORS acceptance remain pending a confirmed bucket. Configuring storage does not enable Textract; keep the worker stopped during S3-only setup. Full API uploads still require the backend's existing access checks and database configuration.
+
 ## Background worker
 
 The reusable BullMQ worker runs separately from the API using the same backend package. Use local Redis via `REDIS_URL=redis://127.0.0.1:6379/0`; the default `JOB_QUEUE_PREFIX=credit-risk-underwriting` isolates queue keys. Apply the generated TypeORM baseline and security migrations with the migration owner. Start with `npm run worker:dev`, or build and use `npm run worker:start`. Worker health is served on `WORKER_HEALTH_PORT` (default 3002).
