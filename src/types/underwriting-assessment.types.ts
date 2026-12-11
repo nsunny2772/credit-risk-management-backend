@@ -1,6 +1,9 @@
 import type { z } from "zod";
 
-import type { AssessmentAgentRole } from "@constants/assessment-tools.constants";
+import type {
+  AssessmentAgentRole,
+  AssessmentToolName,
+} from "@constants/assessment-tools.constants";
 import type { underwritingAgentResultSchema } from "@models/underwriting-assessment.model";
 import type { ApplicationSelectionInput } from "@src/types/repository.types";
 import type { AppDatabase } from "@repositories/borrower.repository";
@@ -84,3 +87,8 @@ export interface AssessmentMutation<T> {
 export type UnderwritingAssessmentService = ReturnType<
   typeof import("@services/underwritingAssessment.service").default
 >;
+
+export interface AssessmentToolSchemaInput {
+  name: AssessmentToolName;
+  model: string;
+}
