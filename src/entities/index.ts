@@ -1,3 +1,4 @@
+import { FinancialMetricRunEntity } from "@src/entities/financialMetricRun.entity";
 import { BorrowerExtractionEntity } from "@src/entities/borrowerExtraction.entity";
 import { PolicyChunkAcceptanceEntity } from "@src/entities/policyChunkAcceptance.entity";
 import { PolicyEmbeddingRunEntity } from "@src/entities/policyEmbeddingRun.entity";
@@ -15,6 +16,7 @@ import { AuditEntity } from "@src/entities/audit.entity";
 import { PolicyChunkEntity } from "@src/entities/policyChunk.entity";
 
 export const underwritingEntities = [
+  FinancialMetricRunEntity,
   BorrowerExtractionEntity,
   PolicyChunkAcceptanceEntity,
   PolicyEmbeddingRunEntity,

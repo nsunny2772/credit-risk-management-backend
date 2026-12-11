@@ -1,6 +1,9 @@
 import { Router } from "express";
 import { z } from "zod";
 
+import createFinancialMetricsService from "@services/financialMetrics.service";
+import createFinancialMetricsController from "@controllers/financial-metrics.controller";
+import createS3Storage from "@services/s3-storage.service";
 import createPolicyRagService from "@services/policyRag.service";
 import createPolicyAnswerProvider from "@services/policyAnswer.service";
 import createPolicyRetrievalController from "@controllers/policy-retrieval.controller";
@@ -52,6 +55,20 @@ export const createUnderwritingRoutes = ({
   router.patch(
     "/organizations/:organizationId/applications/:applicationId/status",
     controller.transition,
+  );
+  const metrics = createFinancialMetricsController(
+    createFinancialMetricsService({
+      database,
+      storage: storage ?? createS3Storage({ config }),
+    }),
+  );
+  router.get(
+    "/organizations/:organizationId/applications/:applicationId/metrics",
+    metrics.list,
+  );
+  router.post(
+    "/organizations/:organizationId/applications/:applicationId/metrics",
+    metrics.calculate,
   );
   const retrievalService = createPolicyRetrievalService({
     database,
