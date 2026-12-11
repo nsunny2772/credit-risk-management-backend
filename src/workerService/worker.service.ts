@@ -1,5 +1,11 @@
 import { Worker, UnrecoverableError, DelayedError } from "bullmq";
 
+import createUnderwritingAssessmentRepository from "@repositories/underwritingAssessment.repository";
+import createUnderwritingAssessmentWorkflow from "@services/underwritingAssessmentWorkflow.service";
+import {
+  assessmentJobSchema,
+  assessmentJobId,
+} from "@src/jobs/underwritingAssessment.job";
 import createBorrowerExtractionRepository from "@repositories/borrowerExtraction.repository";
 import createBorrowerDocumentProcessingService from "@services/documentService/borrowerDocumentProcessing.service";
 import {
@@ -77,9 +83,21 @@ const createWorkerService = ({
     storage,
     textract: textract ?? createTextractService({ config }),
   });
+  const assessmentWorkflow = createUnderwritingAssessmentWorkflow({
+    database,
+    config,
+    storage,
+  });
   const worker = new Worker(
     config.policyQueueName,
     async (job, token) => {
+      if (job.name === JobType.ASSESS_LOAN_APPLICATION) {
+        const payload = assessmentJobSchema.safeParse(job.data);
+        if (!payload.success || job.id !== assessmentJobId(payload.data))
+          throw new UnrecoverableError(JobErrorCategory.INVALID_PAYLOAD);
+        const result = await assessmentWorkflow.process(payload.data);
+        return result;
+      }
       if (job.name === JobType.PROCESS_BORROWER_DOCUMENT) {
         const payload = borrowerExtractionJobSchema.safeParse(job.data);
         if (
@@ -190,6 +208,16 @@ const createWorkerService = ({
       )
     )
       return;
+    if (job.name === JobType.ASSESS_LOAN_APPLICATION) {
+      const parsed = assessmentJobSchema.safeParse(job.data);
+      if (parsed.success && job.id === assessmentJobId(parsed.data))
+        void createUnderwritingAssessmentRepository({ database })
+          .terminal(parsed.data)
+          .catch(() =>
+            logger.error("assessment_failure_persistence", { jobId: job.id }),
+          );
+      return;
+    }
     if (job.name === JobType.EMBED_POLICY_CHUNKS) {
       const parsed = policyEmbeddingJobSchema.safeParse(job.data);
       if (

@@ -24,6 +24,8 @@ const contextSchema = z
     policyVersionId: z.uuid(),
     assessmentDate: z.iso.date(),
     agent: z.enum(AssessmentAgentRole),
+    expectedApplicationRevision: z.number().int().positive().optional(),
+    metricRunId: z.uuid().nullable().optional(),
   })
   .strict();
 const noArguments = z.object({}).strict();
@@ -58,6 +60,15 @@ const createAssessmentTools = ({
     await audit.record({ context, name, outcome: "requested", call });
     try {
       const application = await applications.find(selection);
+      if (
+        context.expectedApplicationRevision !== undefined &&
+        application.revision !== context.expectedApplicationRevision
+      )
+        throw new AppError(
+          409,
+          "APPLICATION_CHANGED",
+          "Application revision changed during assessment",
+        );
       let data: unknown;
       switch (name) {
         case Tool.APPLICATION:
@@ -68,7 +79,10 @@ const createAssessmentTools = ({
           noArguments.parse(args);
           const result = await metrics.list(selection);
           const current = result.runs.find(
-            (run) => run.applicationRevision === application.revision,
+            (run) =>
+              run.applicationRevision === application.revision &&
+              (context.metricRunId === undefined ||
+                run.id === context.metricRunId),
           );
           data = current
             ? {
