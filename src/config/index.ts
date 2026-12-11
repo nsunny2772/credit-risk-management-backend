@@ -67,6 +67,9 @@ const schema = yup.object({
     .max(100)
     .default(98),
   TEXTRACT_MIN_TABLE_CONFIDENCE: yup.number().min(0).max(100).default(95),
+  S3_ACCESS_KEY_ID: yup.string().trim().default(""),
+  S3_SECRET_ACCESS_KEY: yup.string().trim().default(""),
+  S3_SESSION_TOKEN: yup.string().trim().default(""),
   S3_PRESIGNED_UPLOAD_EXPIRY_SECONDS: yup
     .number()
     .integer()
@@ -145,6 +148,22 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env) => {
     settings.CHUNK_OVERLAP_TOKENS >= settings.CHUNK_TARGET_TOKENS
   )
     throw new Error("Invalid chunk size configuration");
+  const { S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY, S3_SESSION_TOKEN } = settings;
+  const hasS3Credentials = Boolean(S3_ACCESS_KEY_ID && S3_SECRET_ACCESS_KEY);
+  if (
+    Boolean(S3_ACCESS_KEY_ID) !== Boolean(S3_SECRET_ACCESS_KEY) ||
+    (S3_SESSION_TOKEN && !hasS3Credentials)
+  )
+    throw new Error(
+      "S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY must be configured together",
+    );
+  const s3Credentials = hasS3Credentials
+    ? {
+        accessKeyId: S3_ACCESS_KEY_ID,
+        secretAccessKey: S3_SECRET_ACCESS_KEY,
+        sessionToken: S3_SESSION_TOKEN || undefined,
+      }
+    : undefined;
   const databaseUrl = (env.DATABASE_URL ?? "")
     .trim()
     .replace(/^(['"])(.*)\1$/, "$2");
@@ -178,8 +197,9 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env) => {
     workerHealthPort: settings.WORKER_HEALTH_PORT,
     jobMaxAttempts: settings.JOB_MAX_ATTEMPTS,
     jobBackoffMs: settings.JOB_BACKOFF_MS,
-    s3Region: (env.AWS_REGION ?? env.AWS_DEFAULT_REGION ?? "").trim(),
-    s3Bucket: (env.S3_DOCUMENT_BUCKET ?? env.S3_BUCKET ?? "").trim(),
+    s3Region: env.AWS_REGION?.trim() || env.AWS_DEFAULT_REGION?.trim() || "",
+    s3Bucket: env.S3_DOCUMENT_BUCKET?.trim() || env.S3_BUCKET?.trim() || "",
+    s3Credentials,
     s3UploadExpirySeconds: settings.S3_PRESIGNED_UPLOAD_EXPIRY_SECONDS,
     s3DownloadExpirySeconds: settings.S3_PRESIGNED_DOWNLOAD_EXPIRY_SECONDS,
     embeddingUrl: (env.EMBEDDING_URL ?? "http://127.0.0.1:8081").trim(),

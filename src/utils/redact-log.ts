@@ -1,7 +1,7 @@
 import type { LogRedactionInput } from "@src/types/operations.types";
 
 const sensitive =
-  /^(authorization|cookie|set-cookie|password|secret|apiKey|api_key|accessKeyId|secretAccessKey|token|accessToken|refreshToken|attemptToken|.*api[_-]?key|.*access[_-]?key[_-]?id|.*secret.*|.*password.*|connectionString|database[_-]?url|redis[_-]?url|signedUrl|url|query|prompt|documentText|text|content|body)$/i;
+  /^(authorization|cookie|set-cookie|password|secret|apiKey|api_key|accessKeyId|secretAccessKey|token|accessToken|refreshToken|attemptToken|.*session[_-]?token|.*api[_-]?key|.*access[_-]?key[_-]?id|.*secret.*|.*password.*|connectionString|database[_-]?url|redis[_-]?url|signedUrl|url|query|prompt|documentText|text|content|body)$/i;
 const redactLog = ({
   value,
   depth = 0,
