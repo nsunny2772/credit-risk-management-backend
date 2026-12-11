@@ -213,3 +213,9 @@ Grant the Bedrock IAM user `bedrock:InvokeModel` on `arn:aws:bedrock:us-east-1::
 Policy answers and the four assessment agents use `amazon.nova-micro-v1:0` when configured through `BEDROCK_POLICY_MODEL_ID` and `BEDROCK_ASSESSMENT_MODEL_ID`. Both clients use the dedicated Bedrock credential settings, separate from S3 and Textract. Explicit enable flags remain off in the example. Nova tool schemas omit unsupported top-level `additionalProperties`; server tool argument validation and permissions remain unchanged.
 
 Grant `bedrock:InvokeModel` on `arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-micro-v1:0` in addition to the Titan embedding resource. No inference calls or tests have been run for this configuration; account model access remains unverified.
+
+## Local workspace access
+
+For the desktop app, enable `LOCAL_WORKSPACE_ENABLED=true` with `HOST=127.0.0.1`, `TRUST_PROXY_HOPS=0` and a loopback `CORS_ORIGIN`. Production or non-loopback configurations fail startup when enabled. The mode is disabled by default; other deployments retain JWT verification.
+
+GET `/api/underwriting/workspace` resolves or creates one workspace on first use. Local requests use an explicitly unverified operator label. Socket, Host and Origin checks limit access to the configured local frontend, and organization paths are restricted to the resolved workspace. Organization selection/registration endpoints are unavailable in this mode. Database role, RLS and independent-review checks remain. This mode cannot establish independent reviewer identity. No requests, tests or database changes have been run to exercise this flow.
