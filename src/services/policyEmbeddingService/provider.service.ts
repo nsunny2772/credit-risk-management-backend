@@ -10,12 +10,16 @@ import type {
 } from "@src/types/policy-embedding.types";
 import { throwError } from "@utils/throw-error";
 import { AppError } from "@utils/app-error";
+import createTitanEmbeddingProvider from "@services/policyEmbeddingService/titan.service";
 
 const { NOT_CONFIGURED, INVALID, UNAVAILABLE, PERMANENT } = EMBEDDING_ERRORS;
 const createPolicyEmbeddingProvider = ({
   config,
   request = fetch,
+  bedrockClient,
 }: PolicyEmbeddingProviderDependencies): PolicyEmbeddingProvider => {
+  if (config.policyEmbeddingProvider === "bedrock")
+    return createTitanEmbeddingProvider({ config, bedrockClient });
   const metadata = {
     provider: config.policyEmbeddingProvider,
     model: config.policyEmbeddingModel,
