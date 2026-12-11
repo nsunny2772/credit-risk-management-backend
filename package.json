@@ -18,9 +18,11 @@
     "worker:start": "node dist/workerService/main.js",
     "db:migration:generate": "node --import tsx ./node_modules/typeorm/cli.js migration:generate -d src/connection/migration-data-source.ts",
     "db:migration:show": "node --import tsx ./node_modules/typeorm/cli.js migration:show -d src/connection/migration-data-source.ts",
-    "chunks:inspect": "tsx src/chunks-inspect.ts"
+    "chunks:inspect": "tsx src/chunks-inspect.ts",
+    "retrieval:evaluate": "tsx src/retrieval-evaluate.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-bedrock-runtime": "3.1186.0",
     "@aws-sdk/client-s3": "3.1186.0",
     "@aws-sdk/client-textract": "3.1186.0",
     "@aws-sdk/s3-request-presigner": "3.1186.0",
