@@ -98,6 +98,12 @@ export class ApplicationEntity {
   @Column({ type: "uuid", name: "request_key" })
   requestKey: string;
 
+  @Column({ type: "timestamptz", name: "updated_at", default: () => "now()" })
+  updatedAt: Date;
+
+  @Column({ type: "integer", default: 1 })
+  revision: number;
+
   @Column({ type: "text", name: "request_hash" })
   requestHash: string;
 }

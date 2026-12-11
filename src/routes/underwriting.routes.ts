@@ -49,6 +49,10 @@ export const createUnderwritingRoutes = ({
     "/organizations/:organizationId/applications/:applicationId",
     controller.find,
   );
+  router.patch(
+    "/organizations/:organizationId/applications/:applicationId/status",
+    controller.transition,
+  );
   const retrievalService = createPolicyRetrievalService({
     database,
     provider: createPolicyEmbeddingProvider({ config }),
