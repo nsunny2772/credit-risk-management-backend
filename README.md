@@ -193,3 +193,9 @@ The artifact is escaped, printable HTML (not PDF), with no scripts or remote ass
 - CI retains the existing application checks and adds a production dependency audit gate. The cross-spawn production advisory was addressed with an in-range lockfile update. Development-only advisories may still remain; review dependency changes rather than using force upgrades. Do not promote dev to main or deploy until runtime acceptance and the unresolved single-workspace/no-auth design are settled.
 
 Production readiness is not accepted yet: cloud permissions/budgets, retained access-design changes, provider keys, live policy-to-reviewed-report execution, representative extraction/retrieval quality and recovery verification remain pending. Tests, frontend work and integration execution were deferred by request.
+
+## Separate Textract credentials
+
+Set `TEXTRACT_ACCESS_KEY_ID`, `TEXTRACT_SECRET_ACCESS_KEY` and optional `TEXTRACT_SESSION_TOKEN` in ignored `.env`. These apply only to Textract; S3 retains its own credential pair. Empty dedicated settings use the standard AWS profile/role chain; partial pairs fail startup validation. Enable extraction explicitly with `TEXTRACT_ENABLED=true`.
+
+The Textract IAM user needs StartDocumentAnalysis/GetDocumentAnalysis in the bucket region and GetObject on the private source prefix; see `config/textract-policy.example.json`. The supplied user reached Textract but its source-object read returned AccessDenied403. Extraction acceptance remains pending source access and a real document. No further live checks are planned.

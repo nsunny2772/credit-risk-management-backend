@@ -44,7 +44,11 @@ const createTextractService = ({
 }: TextractServiceDependencies): TextractService => {
   const client =
     suppliedClient ??
-    new TextractClient({ region: config.s3Region, maxAttempts: 2 });
+    new TextractClient({
+      region: config.s3Region,
+      credentials: config.textractCredentials,
+      maxAttempts: 2,
+    });
   const requireConfiguration = () => {
     if (!config.textractEnabled || !config.s3Region || !config.s3Bucket) {
       const { code, message } = NOT_CONFIGURED;

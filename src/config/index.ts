@@ -35,6 +35,9 @@ const schema = yup.object({
   CHUNK_MAX_TOKENS: yup.number().integer().min(64).max(8000).default(800),
   CHUNK_OVERLAP_TOKENS: yup.number().integer().min(0).max(500).default(75),
   TEXTRACT_ENABLED: yup.boolean().default(false),
+  TEXTRACT_ACCESS_KEY_ID: yup.string().trim().default(""),
+  TEXTRACT_SECRET_ACCESS_KEY: yup.string().trim().default(""),
+  TEXTRACT_SESSION_TOKEN: yup.string().trim().default(""),
   TEXTRACT_MAX_ANALYSIS_AGE_SECONDS: yup
     .number()
     .integer()
@@ -164,6 +167,28 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env) => {
         sessionToken: S3_SESSION_TOKEN || undefined,
       }
     : undefined;
+  const {
+    TEXTRACT_ACCESS_KEY_ID,
+    TEXTRACT_SECRET_ACCESS_KEY,
+    TEXTRACT_SESSION_TOKEN,
+  } = settings;
+  const hasTextractCredentials = Boolean(
+    TEXTRACT_ACCESS_KEY_ID && TEXTRACT_SECRET_ACCESS_KEY,
+  );
+  if (
+    Boolean(TEXTRACT_ACCESS_KEY_ID) !== Boolean(TEXTRACT_SECRET_ACCESS_KEY) ||
+    (TEXTRACT_SESSION_TOKEN && !hasTextractCredentials)
+  )
+    throw new Error(
+      "TEXTRACT_ACCESS_KEY_ID and TEXTRACT_SECRET_ACCESS_KEY must be configured together",
+    );
+  const textractCredentials = hasTextractCredentials
+    ? {
+        accessKeyId: TEXTRACT_ACCESS_KEY_ID,
+        secretAccessKey: TEXTRACT_SECRET_ACCESS_KEY,
+        sessionToken: TEXTRACT_SESSION_TOKEN || undefined,
+      }
+    : undefined;
   const databaseUrl = (env.DATABASE_URL ?? "")
     .trim()
     .replace(/^(['"])(.*)\1$/, "$2");
@@ -181,6 +206,7 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env) => {
     chunkMaxTokens: settings.CHUNK_MAX_TOKENS,
     chunkOverlapTokens: settings.CHUNK_OVERLAP_TOKENS,
     textractEnabled: settings.TEXTRACT_ENABLED,
+    textractCredentials,
     textractMaxAnalysisAgeSeconds: settings.TEXTRACT_MAX_ANALYSIS_AGE_SECONDS,
     textractPollDelayMs: settings.TEXTRACT_POLL_DELAY_MS,
     textractMaxGetCalls: settings.TEXTRACT_MAX_GET_CALLS,
